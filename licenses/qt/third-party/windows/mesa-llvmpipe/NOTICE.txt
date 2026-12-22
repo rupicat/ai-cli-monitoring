@@ -1,0 +1,7 @@
+Mesa llvmpipe 11.2.2 and LLVM 3.6.2
+==================================
+Distributed by Qt for Windows as opengl32sw.dll.
+Qt binary attribution (Mesa / Boost): https://doc.qt.io/qt-6/qt-attribution-llvmpipe.html
+Mesa 11.2.2 source: https://archive.mesa3d.org/older-versions/11.x/11.2.2/mesa-11.2.2.tar.xz
+LLVM 3.6.2 source: https://github.com/llvm/llvm-project/tree/llvmorg-3.6.2/llvm
+Qt binary archive: https://download.qt.io/development_releases/prebuilt/llvmpipe/windows/opengl32sw-64-mesa_11_2_2-signed_sha256.7z

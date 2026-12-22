@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service Status</title>
+  <link rel="stylesheet" href="service-status.css">
+  <script src="service-status.js" defer></script>
+</head>
+<body>
+  <label>
+    <span data-text="provider">Service</span>
+    <select id="provider" disabled>
+      <option value="claude">Claude</option>
+      <option value="codex">Codex</option>
+      <option value="antigravity">Antigravity</option>
+    </select>
+  </label>
+
+  <label for="opacity">
+    <span class="range-heading">
+      <span data-text="opacity">Icon opacity</span>
+      <output id="opacity-value" for="opacity">45%</output>
+    </span>
+    <input id="opacity" type="range" min="0" max="100" value="45" aria-describedby="opacity-value" disabled>
+  </label>
+
+  <label for="count-size">
+    <span class="range-heading">
+      <span data-text="countSize">Number size</span>
+      <output id="count-size-value" for="count-size">26 px</output>
+    </span>
+    <input id="count-size" type="range" min="14" max="32" value="26" aria-describedby="count-size-value" disabled>
+  </label>
+
+  <label id="reset-mode-field" hidden>
+    <span data-text="resetMode">Reset alert</span>
+    <select id="reset-mode" disabled>
+      <option value="timed" data-text="resetTimed">Blink for a set duration</option>
+      <option value="press" data-text="resetPress">Blink until the key is pressed</option>
+    </select>
+  </label>
+
+  <label id="reset-seconds-field" hidden>
+    <span data-text="resetSeconds">Blink duration (seconds)</span>
+    <input id="reset-seconds" type="number" min="1" max="300" step="1" value="10" disabled>
+  </label>
+
+  <form id="location">
+    <fieldset id="paths" disabled>
+      <legend data-text="shared">Monitor location (all keys)</legend>
+      <label>
+        <span data-text="monitor">Monitor executable or macOS app</span>
+        <input id="monitor" type="text" spellcheck="false" autocomplete="off">
+      </label>
+      <label>
+        <span data-text="snapshot">Status file override (optional)</span>
+        <input id="snapshot" type="text" spellcheck="false" autocomplete="off" placeholder="status-v1.json">
+      </label>
+      <p data-text="help">Leave the paths blank to use the default installation.</p>
+      <button type="submit" data-text="save">Save location</button>
+      <output id="message" aria-live="polite"></output>
+    </fieldset>
+  </form>
+</body>
+</html>

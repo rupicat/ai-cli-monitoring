@@ -1,0 +1,2 @@
+pyobjc-framework-Cocoa>=10.3; sys_platform == "darwin"
+PySide6-Essentials>=6.12.1; sys_platform == "darwin"

@@ -1,0 +1,67 @@
+D3D12 Memory Allocator
+======================
+Version: v3.1.0
+License: MIT
+Copyright (c) 2019-2026 Advanced Micro Devices, Inc. All rights reserved.
+Original license files: d3d12memoryallocator/LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/D3D12MemoryAllocator/qt_attribution.json
+
+OpenGL Headers
+==============
+Version: Revision 27684
+License: MIT
+Copyright (c) 2013-2014 The Khronos Group Inc.
+Original license files: opengl-headers/LICENSE.KHRONOS.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/opengl/qt_attribution.json
+
+OpenGL ES 2 Headers
+===================
+Version: Revision 27673
+License: MIT
+Copyright (c) 2013-2014 The Khronos Group Inc.
+Original license files: opengl-es2-headers/LICENSE.KHRONOS.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/opengl/qt_attribution.json
+
+Mipmap generator for D3D12
+==========================
+Version: 0aa79bad78992da0b6a8279ddb9002c1753cb849
+License: MIT
+Copyright (c) 2015 Microsoft
+Original license files: rhi-miniengine-d3d12-mipmap/LICENSE.MiniEngine.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/rhi/qt_attribution.json
+
+Vulkan API Registry
+===================
+Version: 1.4.308
+License: Apache-2.0 OR MIT
+Copyright (c) 2015-2025 The Khronos Group Inc.
+Original license files: vulkan-xml-spec/LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/vulkan/qt_attribution.json
+
+Vulkan Memory Allocator
+=======================
+Version: 3.3.0
+License: MIT
+Copyright (c) 2017-2025 Advanced Micro Devices, Inc. All rights reserved.
+Original license files: vulkanmemoryallocator/LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/VulkanMemoryAllocator/qt_attribution.json
+
+Wintab API
+==========
+Version: See Qt 6.12.1 source attribution
+License: LicenseRef-Lcs-Telegraphics
+Copyright 1991-1998 by LCS/Telegraphics.
+Original license files: wintab/LicenseRef-Lcs-Telegraphics.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/wintab/qt_attribution.json
+
+Data Compression Library (zlib)
+===============================
+Version: 1.4
+License: Zlib
+(C) 1995-2026 Jean-loup Gailly and Mark Adler
+Original license files: zlib/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/zlib/qt_attribution.json
+
+Mesa llvmpipe and LLVM
+=====================
+See mesa-llvmpipe/NOTICE.txt and the original notices beside it.

@@ -1,0 +1,63 @@
+/* Match the compact, dark appearance of the Stream Deck property inspector. */
+:root {
+  color-scheme: dark;
+  font: 13px system-ui, sans-serif;
+  color: #e8e8e8;
+}
+
+body {
+  display: grid;
+  gap: 12px;
+  margin: 10px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+}
+
+.range-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+input[type="range"] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+label[hidden] {
+  display: none;
+}
+
+fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #666;
+  border-radius: 4px;
+}
+
+input, select, button {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 3px 6px;
+  font: inherit;
+}
+
+button {
+  justify-self: start;
+}
+
+p, output {
+  margin: 0;
+  color: #c8c8c8;
+}
+
+output:empty {
+  display: none;
+}

@@ -1,0 +1,7 @@
+OpenSSL 3
+=========
+Original license and acknowledgements for the OpenSSL runtime libraries.
+The Windows 0.13.0 bundle included OpenSSL 3.5.9, and the Intel macOS bundle included 3.5.10.
+The two versions have identical included license and acknowledgements files.
+https://github.com/openssl/openssl/tree/openssl-3.5.9
+https://github.com/openssl/openssl/tree/openssl-3.5.10

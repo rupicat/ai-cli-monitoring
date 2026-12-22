@@ -1,0 +1,34 @@
+Cocoa Platform Plugin
+=====================
+Version: See Qt 6.12.1 source attribution
+License: BSD-3-Clause
+Copyright (c) 2007-2008, Apple, Inc.
+Original license files: cocoa-platform-plugin/LICENSE.COCOA.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/plugins/platforms/cocoa/qt_attribution.json
+
+forkfd
+======
+Version: See Qt 6.12.1 source attribution
+License: MIT
+Copyright (C) 2016 Intel Corporation
+Copyright (C) 2015 Klarälvdalens Datakonsult AB, a KDAB Group company, info@kdab.com
+Original license files: forkfd/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/forkfd/qt_attribution.json
+
+libdbus-1 headers
+=================
+Version: 1.13.12
+License: AFL-2.1 OR GPL-2.0-or-later
+Copyright (C) 2002, 2003 CodeFactory AB
+Copyright (C) 2004, 2005 Red Hat, Inc.
+Original license files: libdbus-1-headers/LICENSE.LIBDBUS-1.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/dbus/qt_attribution.json
+
+QEventDispatcher on macOS
+=========================
+Version: See Qt 6.12.1 source attribution
+License: BSD-3-Clause
+Copyright (c) 2007-2008, Apple, Inc.
+Original license files: qeventdispatcher_cf/LICENSE.QEVENTDISPATCHER_CF.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/corelib/kernel/qt_attribution.json
+

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.build-venv/
+.pytest_cache/
+build/
+dist/
+.pyinstaller-cache/
+_internal/
+*.exe
+*.lnk
+logs/
+.env
+.env.*
+/data/

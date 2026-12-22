@@ -1,0 +1,352 @@
+Adobe Glyph List For New Fonts
+==============================
+Version: 1.7
+License: BSD-3-Clause
+Copyright 2002, 2003, 2005, 2006, 2008, 2010, 2015 Adobe Systems
+Original license files: aglfn/LICENSE.AGLFN.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/text/qt_attribution.json
+
+BLAKE2 (reference implementation)
+=================================
+Version: ed1974ea83433eba7b2d95c5dcd9ac33cb847913
+License: CC0-1.0 OR Apache-2.0
+Copyright 2012, Samuel Neves <sneves@dei.uc.pt>
+Original license files: blake2/COPYING
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/blake2/qt_attribution.json
+
+Efficient Binary-Decimal and Decimal-Binary Conversion Routines for IEEE Doubles
+================================================================================
+Version: 3.4.0
+License: BSD-3-Clause
+Copyright 2006-2012, the V8 project authors
+Original license files: doubleconversion/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/double-conversion/qt_attribution.json
+
+Easing Equations by Robert Penner
+=================================
+Version: See Qt 6.12.1 source attribution
+License: BSD-3-Clause
+Copyright (c) 2001 Robert Penner
+Original license files: easing/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/easing/qt_attribution.json
+
+Emoji Segmenter
+===============
+Version: 0.4.0
+License: Apache-2.0
+Copyright 2019 Google LLC
+Original license files: emoji-segmenter/Apache-2.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/emoji-segmenter/qt_attribution.json
+
+Freetype 2
+==========
+Version: 2.15.0
+License: FTL OR GPL-2.0-only
+Copyright (c) 2007-2014 Adobe Systems Incorporated
+Copyright (c) 2004-2026 Albert Chin-A-Young
+Copyright (c) 2018-2026 Armin Hasitzka, David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2000 Computing Research Labs, New Mexico State University
+Copyright (c) 1996-2026 David Turner, Robert Wilhelm, Dominik Röttsches, and Werner Lemberg
+Copyright (c) 2004-2026 David Turner, Robert Wilhelm, Werner Lemberg and George Williams
+Copyright (c) 2022-2026 David Turner, Robert Wilhelm, Werner Lemberg, and Moazin Khatti
+Copyright (c) 2008-2026 David Turner, Robert Wilhelm, Werner Lemberg, and suzuki toshiya
+Copyright (c) 2003-2026 David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2005-2026 David Turner
+Copyright (c) 2007-2026 Derek Clegg and Michael Toftdal
+Copyright (c) 2007 Dmitry Timoshkov for Codeweavers
+Copyright (c) 2001-2015 Francesco Zappa Nardelli
+Copyright (c) 2005, 2007, 2008, 2013 George Williams
+Copyright (c) 2013-2026 Google, Inc. Google Author(s) Behdad Esfahbod and Stuart Gill
+Copyright (c) 2013-2022 Google, Inc.
+Copyright (c) 2003 Huw D M Davies for Codeweavers
+Copyright (c) 2010-2026 Joel Klinghed
+Copyright (c) 1996-2026 Just van Rossum, David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2003-2026 Masatake YAMATO and Redhat K.K.
+Copyright (c) 2004-2026 Masatake YAMATO, Redhat K.K, David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2019-2026 Nikhil Ramakrishnan, David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2009-2026 Oran Agra and Mickey Gabel
+Copyright (c) 2007-2026 Rahul Bhalerao <rahul.bhalerao@redhat.com>
+Copyright (c) 2002-2026 Roberto Alameda
+Copyright (c) 2015-2026 Werner Lemberg
+Copyright (c) 2004-2026 suzuki toshiya, Masatake YAMATO, Red Hat K.K., David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2019 nyorain
+Copyright (c) 2022-2026 David Turner, Robert Wilhelm, Werner Lemberg, George Williams, and Dominik Röttsches
+Copyright (C) 2009, 2023  Red Hat, Inc.
+Original license files: freetype/LICENSE.txt, freetype/docs/FTL.TXT, freetype/docs/GPLv2.TXT
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/freetype/qt_attribution.json
+
+Freetype 2 - Bitmap Distribution Format (BDF) support
+=====================================================
+Version: See Qt 6.12.1 source attribution
+License: MIT
+Copyright (c) 2000 Computing Research Labs, New Mexico State University
+Copyright (c) 2001-2014 Francesco Zappa Nardelli
+Original license files: freetype-bdf/BDF-LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/freetype/qt_attribution.json
+
+Freetype 2 - Portable Compiled Format (PCF) support
+===================================================
+Version: See Qt 6.12.1 source attribution
+License: MIT AND MIT-open-group
+Copyright (c) 2001, 2012 David Turner, Robert Wilhelm, and Werner Lemberg
+Copyright (c) 2000-2014 Francesco Zappa Nardelli
+Copyright (c) 1990, 1994, 1998 The Open Group
+Original license files: freetype-pcf/PCF-LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/freetype/qt_attribution.json
+
+Freetype 2 - zlib
+=================
+Version: See Qt 6.12.1 source attribution
+License: Zlib
+Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
+Original license files: freetype-zlib/ZLIB-LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/freetype/qt_attribution.json
+
+Anti-aliasing rasterizer from FreeType 2
+========================================
+Version: See Qt 6.12.1 source attribution
+License: FTL OR GPL-2.0-only
+Copyright 2000-2016 by David Turner, Robert Wilhelm, and Werner Lemberg.
+Original license files: grayraster/LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/painting/qt_attribution.json
+
+HarfBuzz-NG
+===========
+Version: 15.1.0
+License: MIT
+Copyright © 2010-2022  Google, Inc.
+Copyright © 2015-2020  Ebrahim Byagowi
+Copyright © 2019,2020  Facebook, Inc.
+Copyright © 2012,2015  Mozilla Foundation
+Copyright © 2011  Codethink Limited
+Copyright © 2008,2010  Nokia Corporation and/or its subsidiary(-ies)
+Copyright © 2009  Keith Stribley
+Copyright © 2011  Martin Hosken and SIL International
+Copyright © 2007  Chris Wilson
+Copyright © 2005,2006,2020,2021,2022,2023  Behdad Esfahbod
+Copyright © 2004,2007,2008,2009,2010,2013,2021,2022,2023  Red Hat, Inc.
+Copyright © 1998-2005  David Turner and Werner Lemberg
+Copyright © 2016  Igalia S.L.
+Copyright © 2022  Matthias Clasen
+Copyright © 2018,2021  Khaled Hosny
+Copyright © 2018,2019,2020  Adobe, Inc
+Copyright © 2013-2015  Alexei Podtelezhnikov
+Original license files: harfbuzz-ng/COPYING
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/harfbuzz-ng/qt_attribution.json
+
+sRGB color profile icc file
+===========================
+Version: See Qt 6.12.1 source attribution
+License: LicenseRef-ICC-License
+Copyright International Color Consortium, 2015
+Original license files: icc-srgb-color-profile/LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/icc/qt_attribution.json
+
+LibPNG
+======
+Version: 1.6.59
+License: Libpng AND libpng-2.0
+Copyright (c) 1995-2026 The PNG Reference Library Authors
+Copyright (c) 2000-2026 Cosmin Truta
+Copyright (c) 1998-2018 Glenn Randers-Pehrson
+Copyright (c) 1996-1997 Andreas Dilger
+Copyright (c) 1995-1996 Guy Eric Schalnat, Group 42, Inc.
+Copyright (c) 2000-2017 Simon-Pierre Cadieux
+Copyright (c) 2000-2017 Eric S. Raymond
+Copyright (c) 2000-2017 Mans Rullgard
+Copyright (c) 2000-2017 Gilles Vollant
+Copyright (c) 2000-2017 James Yu
+Copyright (c) 2000-2017 Mandar Sahastrabuddhe
+Copyright (c) 1998-2000 Tom Lane
+Copyright (c) 1998-2000 Willem van Schaik
+Copyright (c) 1996-1997 John Bowler
+Copyright (c) 1996-1997 Kevin Bracey
+Copyright (c) 1996-1997 Sam Bushell
+Copyright (c) 1996-1997 Magnus Holmgren
+Copyright (c) 1996-1997 Greg Roelofs
+Copyright (c) 1996-1997 Tom Tanner
+Copyright (c) 1995-1996 Dave Martindale
+Copyright (c) 1995-1996 Paul Schmidt
+Copyright (c) 1995-1996 Tim Wegner
+Original license files: libpng/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/libpng/qt_attribution.json
+
+libpsl - C library to handle the Public Suffix List
+===================================================
+Version: 664f3dc85259ec65e30248a61fa1c45b7b0e4c3f
+License: BSD-3-Clause
+Copyright 2014-2016 The Chromium Authors. All rights reserved.
+Original license files: libpsl/LICENSE.chromium
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/libpsl/qt_attribution.json
+
+MD4
+===
+Version: See Qt 6.12.1 source attribution
+License: CC0-1.0
+Written by Alexander Peslyak - better known as Solar Designer <solar@openwall.com> - in 2001, and placed in the public domain. There's absolutely no warranty.
+Original license files: md4/CC0-1.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/md4/qt_attribution.json
+
+MD4C
+====
+Version: 0.6.0
+License: MIT
+Copyright © 2016-2026 Martin Mitáš
+Original license files: md4c/LICENSE.md
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/md4c/qt_attribution.json
+
+MD5
+===
+Version: See Qt 6.12.1 source attribution
+License: CC0-1.0
+Written by Colin Plumb in 1993, no copyright is claimed. Ian Jackson <ian@chiark.greenend.org.uk>.
+Original license files: md5/CC0-1.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/md5/qt_attribution.json
+
+PCRE2
+=====
+Version: 10.49
+License: LicenseRef-BSD-3-Clause-with-PCRE2-Binary-Like-Packages-Exception
+Copyright (c) 1997-2007 University of Cambridge
+Copyright (c) 2007-2024 Philip Hazel
+Copyright (c) 2010-2024 Zoltan Herczeg
+Original license files: pcre2/LICENCE.md
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/pcre2/qt_attribution.json
+
+PCRE2 - Stack-less Just-In-Time Compiler
+========================================
+Version: 10.49
+License: BSD-2-Clause
+Copyright Zoltan Herczeg
+Original license files: pcre2-sljit/LICENSE-SLJIT
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/pcre2/qt_attribution.json
+
+The Public Suffix List
+======================
+Version: 2026-05-14_08-35-31_UTC
+License: MPL-2.0
+The list was originally provided by Jo Hermans <jo.hermans@gmail.com>.
+It is now maintained on github (https://github.com/publicsuffix/list).
+Original license files: psl-data/PSL-LICENSE.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/libpsl/qt_attribution.json
+
+Secure Hash Algorithms SHA-384 and SHA-512
+==========================================
+Version: See Qt 6.12.1 source attribution
+License: BSD-3-Clause
+Copyright (c) 2011 IETF Trust and the persons identified as authors of the code.
+Original license files: rfc6234/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/rfc6234/qt_attribution.json
+
+Secure Hash Algorithm SHA-1
+===========================
+Version: See Qt 6.12.1 source attribution
+License: LicenseRef-SHA1-Public-Domain
+Copyright (C) Dominik Reichl <dominik.reichl@t-online.de>
+Copyright (C) 2016 The Qt Company Ltd
+Original license files: sha1/LicenseRef-SHA1-Public-Domain.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/sha1/qt_attribution.json
+
+Secure Hash Algorithm SHA-3 - brg_endian
+========================================
+Version: 1.0.0
+License: BSD-2-Clause
+Copyright (c) 1998-2013, Brian Gladman, Worcester, UK. All rights reserved.
+Original license files: sha3_endian/BRG_ENDIAN_LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/sha3/qt_attribution.json
+
+Secure Hash Algorithm SHA-3 - Keccak
+====================================
+Version: 3.2
+License: CC0-1.0
+Guido Bertoni, Joan Daemen, Michaël Peeters and Gilles Van Assche.
+To the extent possible under law, the implementers have waived all copyright
+and related or neighboring rights to the source code in this file.
+Original license files: sha3_keccak/CC0_LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/sha3/qt_attribution.json
+
+SipHash Algorithm
+=================
+Version: See Qt 6.12.1 source attribution
+License: CC0-1.0
+Copyright (C) 2012-2014 Jean-Philippe Aumasson
+Copyright (C) 2012-2014 Daniel J. Bernstein <djb@cr.yp.to>
+Copyright (C) 2016 Intel Corporation
+Original license files: siphash/CC0-1.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/siphash/qt_attribution.json
+
+Smooth Scaling Algorithm
+========================
+Version: See Qt 6.12.1 source attribution
+License: BSD-2-Clause AND Imlib2
+Copyright (C) 2004, 2005 Daniel M. Duley.
+(C) Carsten Haitzler and various contributors.
+(C) Willem Monsuwe <willem@stack.nl>
+Original license files: smooth-scaling-algorithm/LICENSE.QIMAGETRANSFORM.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/painting/qt_attribution.json
+
+Apache Tika MimeType Definitions
+================================
+Version: c29724782854bb5a319f4a1940d0828a58ace3f9
+License: Apache-2.0
+Copyright 2026 The Apache Software Foundation
+Original license files: tika-mimetypes/Apache-2.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/corelib/mimetypes/3rdparty/qt_attribution.json
+
+TinyCBOR
+========
+Version: 7.1
+License: MIT
+Copyright (C) 2015-2026 Intel Corporation
+Original license files: tinycbor/LICENSE
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/3rdparty/tinycbor/qt_attribution.json
+
+tl::expected
+============
+Version: 41d3e1f48d682992a2230b2a715bca38b848b269
+License: CC0-1.0
+To the extent possible under law, Sy Brand has waived all copyright and related or neighboring rights to the expected library. This work is published from: United Kingdom.
+Original license files: tlexpected/CC0-1.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/corelib/global/qt_attribution.json
+
+Unicode Character Database (UCD)
+================================
+Version: 36
+License: Unicode-3.0
+Copyright (C) 1991-2025 Unicode, Inc.
+Original license files: unicode-character-database/Unicode-3.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/corelib/text/qt_attribution.json
+
+Unicode Common Locale Data Repository (CLDR)
+============================================
+Version: v48.2
+License: Unicode-3.0
+Copyright (C) 2004-2025 Unicode, Inc.
+Original license files: unicode-cldr/Unicode-3.0.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/corelib/text/qt_attribution.json
+
+WebGradients
+============
+Version: See Qt 6.12.1 source attribution
+License: MIT
+Copyright (c) 2017 itmeo
+Original license files: webgradients/LICENSE.WEBGRADIENTS.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/util/gradientgen/qt_attribution.json
+
+X Server helper
+===============
+Version: See Qt 6.12.1 source attribution
+License: X11 AND HPND
+Copyright (c) 1987, 1988 X Consortium
+Copyright 1987, 1988 by Digital Equipment Corporation, Maynard, Massachusetts.
+Original license files: xserverhelper/LICENSE.XCONSORTIUM.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/painting/qt_attribution.json
+
+XSVG
+====
+Version: 0.2.1
+License: HPND-sell-variant
+Copyright 2002 USC/Information Sciences Institute
+Original license files: xsvg/LICENSE.XSVG.txt
+Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/util/qt_attribution.json
+

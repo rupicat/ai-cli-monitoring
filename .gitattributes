@@ -1,0 +1,3 @@
+# Preserve the original notice bytes on all platforms.
+/licenses/openssl/** -text
+/licenses/qt/third-party/** -text

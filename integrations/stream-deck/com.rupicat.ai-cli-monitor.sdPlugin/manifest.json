@@ -1,0 +1,79 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.rupicat.ai-cli-monitor",
+  "Name": "AI CLI Monitor",
+  "Description": "Display AI CLI Monitor session counts and remaining usage.",
+  "Author": "Rupicat",
+  "Version": "1.0.2.0",
+  "Category": "AI CLI Monitor",
+  "CategoryIcon": "images/category",
+  "Icon": "images/plugin",
+  "CodePath": "bin/plugin.mjs",
+  "SDKVersion": 2,
+  "Nodejs": {
+    "Version": "20"
+  },
+  "Software": {
+    "MinimumVersion": "6.7"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "ApplicationsToMonitor": {
+    "mac": [
+      "ai-cli-monitoring.monitor"
+    ],
+    "windows": [
+      "AI CLI 모니터.exe"
+    ]
+  },
+  "Actions": [
+    {
+      "UUID": "com.rupicat.ai-cli-monitor.service-status",
+      "Name": "Service Status",
+      "Tooltip": "Show AI CLI Monitor status and open the selected service.",
+      "Icon": "images/category",
+      "PropertyInspectorPath": "ui/service-status.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "images/key",
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff",
+          "FontSize": 10
+        }
+      ]
+    },
+    {
+      "UUID": "com.rupicat.ai-cli-monitor.service-usage",
+      "Name": "Usage",
+      "Tooltip": "Show 5-hour and 7-day remaining usage for Claude, GPT, or Gemini in Antigravity.",
+      "Icon": "images/category",
+      "PropertyInspectorPath": "ui/service-status.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "images/key",
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff",
+          "FontSize": 10
+        }
+      ]
+    }
+  ]
+}

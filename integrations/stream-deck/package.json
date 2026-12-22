@@ -1,0 +1,23 @@
+{
+  "name": "ai-cli-monitor-stream-deck",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.5.1"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --test",
+    "validate": "streamdeck validate com.rupicat.ai-cli-monitor.sdPlugin --no-update-check",
+    "pack": "npm run build && streamdeck pack com.rupicat.ai-cli-monitor.sdPlugin --output dist --no-update-check"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "2.1.2"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.8.1",
+    "esbuild": "0.25.12",
+    "ws": "8.23.2"
+  }
+}

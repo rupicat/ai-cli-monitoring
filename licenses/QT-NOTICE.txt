@@ -1,0 +1,50 @@
+Qt and Qt for Python (PySide6)
+==============================
+
+AI CLI Monitoring draws its windows with Qt {version} through Qt for Python (PySide6
+{version} and Shiboken6 {version}). This bundle includes them unmodified, as shared
+libraries of their own.
+
+  Qt                   Copyright (C) The Qt Company Ltd. and other contributors
+                       https://www.qt.io
+  PySide6, Shiboken6   Copyright (C) The Qt Company Ltd.
+                       https://pyside.org
+
+License
+-------
+Qt, PySide6 and Shiboken6 are used here under the GNU Lesser General Public License
+version 3 (LGPL-3.0-only). Its text is in LGPL-3.0.txt next to this file. It adds
+permissions to the GNU General Public License version 3, whose text is in GPL-3.0.txt.
+
+Source code of the libraries in this bundle
+-------------------------------------------
+  Qt {version}
+    https://download.qt.io/official_releases/qt/{series}/{version}/single/qt-everywhere-src-{version}.tar.xz
+  PySide6 and Shiboken6 {version}
+    https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{version}-src/pyside-setup-everywhere-src-{version}.tar.xz
+
+Using your own build of the libraries
+-------------------------------------
+The application itself is open source under the Apache License 2.0. To run it with
+libraries you changed, install them in place of the PySide6 package and either run the
+application from its source or build this bundle again with the build script in its
+scripts folder.
+
+The Qt libraries and the PySide6 and Shiboken6 modules are also separate files in the
+PySide6 and shiboken6 folders of this bundle, so builds of the same version can be put
+in their place. On macOS the bundle has to be signed again after that, for example:
+
+  codesign --force --deep --sign - "AI CLI Monitor.app"
+
+Other software inside Qt
+------------------------
+Qt contains third-party components under licenses of their own. The files in the sbom
+folder list the components and licenses of the PySide6 and Shiboken6 packages this
+bundle was built from. Qt documents their notices here:
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+This bundle includes the FreeType Project under the FreeType License.
+Original third-party copyright notices and license texts:
+  - third-party/common/NOTICES.txt
+  - third-party/windows/NOTICES.txt or third-party/macos/NOTICES.txt, for this platform
+The OpenSSL runtime has its own license and notices under ../openssl/.
