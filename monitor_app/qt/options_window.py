@@ -32,7 +32,7 @@ from monitor_app.qt.integration_tab import IntegrationTab
 from monitor_app.qt.theme import options_palette, options_stylesheet
 from monitor_app.window_geometry import popup_position
 
-POPUP_WIDTH = 340
+POPUP_WIDTH = 376  # wide enough for the English tab names
 OPACITY_STEP = 5  # the slider moves the opacity by this many percent
 SHORTEST_PAGE = 96  # a tab too tall for the display scrolls; this much of it always shows
 BLANK_SECONDS = -1  # the value of the refresh interval field with nothing typed in it

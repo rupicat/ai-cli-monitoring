@@ -48,12 +48,12 @@ Start work in your usual terminal or app and keep an eye on multiple projects in
 
 ## Getting started on Windows
 
-Download the 0.16.2 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.16.2)
+Download the 0.16.3 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.16.3)
 
 | Download | How to run |
 | --- | --- |
-| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.2/ai-cli-monitor-0.16.2-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
-| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.2/ai-cli-monitor-0.16.2-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
+| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
+| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
 
 Compare your download's SHA-256 hash with the value in the release notes. The installer EXE is unsigned.
 

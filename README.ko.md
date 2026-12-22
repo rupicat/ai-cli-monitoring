@@ -48,12 +48,12 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 
 ## Windows에서 시작하기
 
-Windows x64용 0.16.2 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.16.2)
+Windows x64용 0.16.3 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.16.3)
 
 | 배포 파일 | 실행 방법 |
 | --- | --- |
-| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.2/ai-cli-monitor-0.16.2-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
-| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.2/ai-cli-monitor-0.16.2-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
+| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
+| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
 
 내려받은 파일의 SHA-256 값을 릴리스 노트의 체크섬과 비교할 수 있습니다. 설치형 EXE는 코드 서명되지 않았습니다.
 

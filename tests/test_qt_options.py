@@ -12,7 +12,7 @@ from unittest.mock import Mock
 from tests.qt_support import DISPLAY, QtTestCase
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QFont, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QDialog, QLabel, QLineEdit, QMessageBox, QPushButton
 
@@ -408,7 +408,7 @@ class OptionsWindowTests(OptionsTestCase):
             window.tabs.setCurrentIndex(index)
             self.settle()
             heights.append(window.height())
-            self.assertEqual(window.width(), 340)
+            self.assertEqual(window.width(), 376)
             self.assertEqual(self.part(window, QPushButton, "save_button").isVisible(), index != 2)
             page = window.tabs.widget(index).widget()
             needed = page.heightForWidth(page.width()) if page.hasHeightForWidth() else page.sizeHint().height()
@@ -430,6 +430,16 @@ class OptionsWindowTests(OptionsTestCase):
         outline = window.frameGeometry()  # with the title bar and borders
         self.assertLessEqual(outline.x() + outline.width(), right)
         self.assertLessEqual(outline.y() + outline.height(), bottom)
+
+    def test_every_english_tab_name_fits_in_the_window(self):
+        # The off-screen platform knows the window's font only by its English name and would measure a narrower one.
+        QFont.insertSubstitution("맑은 고딕", "Malgun Gothic")
+        self.addCleanup(QFont.removeSubstitutions, "맑은 고딕")
+        window = self.options()
+        tab_bar = window.tabs.tabBar()
+        for index in range(tab_bar.count()):
+            tab = tab_bar.tabRect(index).translated(tab_bar.mapTo(window, tab_bar.rect().topLeft()))
+            self.assertTrue(window.rect().contains(tab), window.tabs.tabText(index))
 
     def test_tab_too_tall_for_the_display_scrolls_and_the_buttons_stay_on_it(self):
         short = (0, 0, 1000, 300)
