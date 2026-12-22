@@ -8,17 +8,27 @@
 
 가상 프로젝트와 샘플 사용량으로 실행한 Windows 영문 데모입니다.
 
-<img src="docs/images/monitor-demo.png" alt="AI CLI Monitoring Windows 데모. Claude와 GPT의 샘플 사용량 및 세 AI의 진행 중·완료·응답 대기 세션을 표시합니다." width="420">
+<img src="docs/images/monitor-demo.png" alt="AI CLI Monitoring Windows 데모. Claude, Antigravity, GPT의 샘플 사용량과 진행 중·완료·응답 대기 세션을 표시합니다." width="420">
+
+### AI별 분리 창
+
+AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
+
+<img src="docs/images/split-windows.png" alt="Claude, GPT, Antigravity 창을 나란히 붙인 화면" width="860">
 
 ### 옵션 화면
 
 | 표시 설정 | 표시 항목 |
 | --- | --- |
-| <img src="docs/images/options-display.png" alt="언어, 테마, 글자 크기, 창 높이 자동 조절, 사용량 갱신 주기, 세션 페이징 설정" width="340"> | <img src="docs/images/options-visible.png" alt="AI 서비스별 사용량과 세션 목록 표시 설정" width="340"> |
+| <img src="docs/images/options-display.png" alt="창 배치, 언어, 테마, 글자 크기, 불투명도, 창 높이 자동 조절, 사용량 갱신 주기, 잔여 한도 기준, 세션 페이징 설정" width="340"> | <img src="docs/images/options-visible.png" alt="AI 서비스별 사용량과 세션 목록 표시 설정" width="340"> |
 
-| 연동 관리 | 알람 |
+| 연동 관리 | 플러그인 |
 | --- | --- |
-| <img src="docs/images/options-integrations.png" alt="Codex, Claude, Antigravity 훅 설치·복구·제거" width="340"> | <img src="docs/images/options-alerts.png" alt="서비스별 완료 알림음 설정과 미리 듣기" width="340"> |
+| <img src="docs/images/options-integrations.png" alt="Codex, Claude, Antigravity 훅 설치·복구·제거" width="340"> | <img src="docs/images/options-plugins.png" alt="세션 수와 남은 사용량을 외부 앱과 공유하는 설정" width="340"> |
+
+| 알람 |
+| --- |
+| <img src="docs/images/options-alerts.png" alt="완료 알림과 사용 한도 알림, 서비스별 세션 완료·사용량 경고·초기화 알림음 설정" width="340"> |
 
 ## 주요 기능
 

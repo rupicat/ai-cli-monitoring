@@ -8,17 +8,27 @@
 
 This Windows demo uses fictional projects and sample usage data.
 
-<img src="docs/images/monitor-demo.png" alt="Windows demo showing sample Claude and GPT usage and sessions that are running, complete, or waiting for input." width="420">
+<img src="docs/images/monitor-demo.png" alt="Windows demo showing sample Claude, Antigravity, and GPT usage and sessions that are running, complete, or waiting for input." width="420">
+
+### Separate windows by AI
+
+Give each service its own window and attach the windows to each other.
+
+<img src="docs/images/split-windows.png" alt="Claude, GPT, and Antigravity in separate windows attached side by side." width="860">
 
 ### Options
 
 | Display | Visible sections |
 | --- | --- |
-| <img src="docs/images/options-display.png" alt="Language, theme, text size, automatic window height, usage refresh interval, and session pagination" width="340"> | <img src="docs/images/options-visible.png" alt="Usage and session visibility by service" width="340"> |
+| <img src="docs/images/options-display.png" alt="Window layout, language, theme, text size, opacity, automatic window height, usage refresh interval, remaining quota threshold, and session pagination" width="340"> | <img src="docs/images/options-visible.png" alt="Usage and session visibility by service" width="340"> |
 
-| Integrations | Alerts |
+| Integrations | Plugins |
 | --- | --- |
-| <img src="docs/images/options-integrations.png" alt="Install, repair, or remove Codex, Claude, and Antigravity hooks" width="340"> | <img src="docs/images/options-alerts.png" alt="Choose and preview a completion sound for each service" width="340"> |
+| <img src="docs/images/options-integrations.png" alt="Install, repair, or remove Codex, Claude, and Antigravity hooks" width="340"> | <img src="docs/images/options-plugins.png" alt="Share session counts and remaining usage with external apps" width="340"> |
+
+| Alerts |
+| --- |
+| <img src="docs/images/options-alerts.png" alt="Completion and usage limit alerts, with session completion, usage warning, and usage reset sounds for each service" width="340"> |
 
 ## Features
 
