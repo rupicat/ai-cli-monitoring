@@ -6,6 +6,8 @@
 
 ## 데모 화면
 
+▶ **[YouTube에서 소개 영상 보기](https://youtu.be/Nj9bGWEerjI)** (1분 32초, 영어 자막)
+
 가상 프로젝트와 샘플 사용량으로 실행한 Windows 영문 데모입니다.
 
 <img src="docs/images/monitor-demo.png" alt="AI CLI Monitoring Windows 데모. Claude, Antigravity, GPT의 샘플 사용량과 진행 중·완료·응답 대기 세션을 표시합니다." width="420">

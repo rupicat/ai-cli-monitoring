@@ -6,6 +6,8 @@
 
 ## Demo
 
+▶ **[Watch the video on YouTube](https://youtu.be/Nj9bGWEerjI)** (1 min 32 sec)
+
 This Windows demo uses fictional projects and sample usage data.
 
 <img src="docs/images/monitor-demo.png" alt="Windows demo showing sample Claude, Antigravity, and GPT usage and sessions that are running, complete, or waiting for input." width="420">
