@@ -6,6 +6,8 @@
 
 ## 데모 화면
 
+https://github.com/user-attachments/assets/cfc2fe47-fc19-4eb8-81c6-56ec02fed13a
+
 ▶ **[YouTube에서 소개 영상 보기](https://youtu.be/Nj9bGWEerjI)** (1분 32초, 영어 자막)
 
 가상 프로젝트와 샘플 사용량으로 실행한 Windows 영문 데모입니다.

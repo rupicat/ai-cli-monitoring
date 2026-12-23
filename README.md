@@ -6,6 +6,8 @@
 
 ## Demo
 
+https://github.com/user-attachments/assets/cfc2fe47-fc19-4eb8-81c6-56ec02fed13a
+
 ▶ **[Watch the video on YouTube](https://youtu.be/Nj9bGWEerjI)** (1 min 32 sec)
 
 This Windows demo uses fictional projects and sample usage data.
