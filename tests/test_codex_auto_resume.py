@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -104,6 +105,24 @@ class TestCodexAutoResume(unittest.TestCase):
         self.assertEqual(args[-1], "--resume")
         snapshot = summarize_codex_status({"sessions": {SID: self.entry}}, resume_checks=frozenset({(SID, TURN)}))
         self.assertEqual(next(row.idle_reason for row in snapshot.items if row.session_id == SID), "resume_check")
+
+    @unittest.skipUnless(os.name == "nt", "Windows extended-length path")
+    def test_windows_extended_rollout_path_can_resume(self):
+        with closing(sqlite3.connect(self.home / "state_99.sqlite")) as connection, connection:
+            connection.execute("UPDATE threads SET rollout_path = ?", ("\\\\?\\" + str(self.rollout),))
+        self.arm()
+        self.assertEqual(self.restore(), {(SID, TURN)})
+        self.restore(self.worker())
+        self.command.assert_called_once()
+
+    def test_rollout_outside_the_sessions_directory_is_rejected(self):
+        other = self.root / "rollout.jsonl"
+        other.write_bytes(self.rollout.read_bytes())
+        with closing(sqlite3.connect(self.home / "state_99.sqlite")) as connection, connection:
+            connection.execute("UPDATE threads SET rollout_path = ?", (str(other),))
+        self.arm()
+        self.assertFalse(self.restore())
+        self.command.assert_not_called()
 
     def test_concurrent_workers_reserve_only_once(self):
         self.arm()

@@ -1,6 +1,7 @@
 """Locate the monitor’s local files."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -28,3 +29,14 @@ def file_stamp(path: Path) -> tuple[int, int]:
     except OSError:
         return 0, 0
     return stat.st_mtime_ns, stat.st_size
+
+
+def comparable_local_path(resolved: Path) -> Path:
+    """Compare resolved Windows paths independent of their extended-length spelling."""
+    if os.name == "nt":
+        text = str(resolved)
+        if text.lower().startswith("\\\\?\\unc\\"):
+            return Path("\\\\" + text[8:])
+        if text.startswith("\\\\?\\") and Path(text[4:]).is_absolute():
+            return Path(text[4:])
+    return resolved

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 from monitor_app.antigravity_reply import TRANSCRIPT_TAIL_BYTES
-from monitor_app.app_storage import file_stamp
+from monitor_app.app_storage import comparable_local_path, file_stamp
 from monitor_app.provider_limits import antigravity_limit_reason
 from monitor_app.session_reply import make_reply_preview, make_start_preview
 from monitor_app.session_state import clean_prompt, number_or_default
@@ -221,11 +221,12 @@ def antigravity_quota_pause(root: Path, session_id: str, user_step: int,
     if not work.is_absolute() or not work.is_dir():
         return None
     work = work.resolve()
-    roots = {Path(path).resolve() for path in _local_workspaces(row[0])}
-    if roots != {work}:
+    roots = {comparable_local_path(Path(path).resolve()) for path in _local_workspaces(row[0])}
+    if roots != {comparable_local_path(work)}:
         return None
     path = root / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl"
-    if not path.resolve().is_relative_to(root.resolve() / "brain"):
+    brain = comparable_local_path((root / "brain").resolve())
+    if not comparable_local_path(path.resolve()).is_relative_to(brain):
         return None
     before = file_stamp(path)
     user, final, _, last_step, canceled, failure = _latest_turn(path, child=False)

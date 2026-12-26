@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -160,6 +161,15 @@ class AntigravityAutoResumeTests(unittest.TestCase):
             self.assertFalse(self.restore())
         self.command.assert_not_called()
         self.assertEqual(self.restore(), {(SID, "0")})
+        self.command.assert_called_once()
+
+    @unittest.skipUnless(os.name == "nt", "Windows extended-length path")
+    def test_extended_windows_workspace_matches_the_indexed_file_uri(self):
+        self.entry["workspace"] = "\\\\?\\" + str(self.workspace)
+        self.save_entry()
+        self.arm()
+        self.assertEqual(self.restore(), {(SID, "0")})
+        self.restore(self.new_worker())
         self.command.assert_called_once()
 
     def test_original_workspace_must_be_unambiguous(self):

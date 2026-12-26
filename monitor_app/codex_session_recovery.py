@@ -12,6 +12,7 @@ import sqlite3
 import time
 from typing import Any
 
+from monitor_app.app_storage import comparable_local_path
 from monitor_app.codex_session_store import (
     APP_GENERATED_PREVIEW, is_background_request,
     codex_prompt_preview, prune_codex_sessions,
@@ -289,7 +290,9 @@ def resumable_codex_rollout(codex_home: Path, session_id: str) -> str:
     if not row or not row[0]:
         return ""
     transcript = Path(row[0]).resolve()
-    if transcript.is_relative_to(codex_home.resolve() / "sessions") and _matches_session(str(transcript), session_id):
+    sessions = comparable_local_path((codex_home / "sessions").resolve())
+    if (comparable_local_path(transcript).is_relative_to(sessions)
+            and _matches_session(str(transcript), session_id)):
         return str(transcript)
     return ""
 
