@@ -11,6 +11,8 @@ import unittest
 from monitor_app.antigravity_reply import TRANSCRIPT_TAIL_BYTES
 from monitor_app.antigravity_hook import summarize_antigravity_status
 from monitor_app.antigravity_session_recovery import discover
+from monitor_app.session_discovery import recover
+from monitor_app.status_store import load_status_strict, save_status_data
 
 
 def create_cli(tmp_path, directory="antigravity-cli"):
@@ -83,6 +85,37 @@ class AntigravityDiscoveryTests(unittest.TestCase):
         assert not discover(cli[0], t - 5, {"child": {**entry, "unread_done": False}})
         assert not discover(cli[0], t + 3, {})
 
+
+    def test_limit_failure_recovery_uses_only_the_latest_idle_turn(self):
+        t = 1_800_000_000
+        steps = [step(0, "USER_INPUT", t, "Start."),
+                 step(1, "ERROR_MESSAGE", t + 1, "Your weekly usage limit reached", status="ERROR")]
+        save(self.cli, "limited", steps, modified=t + 2, user_at=t, busy=True)
+        working = discover(self.cli[0], t, {})
+        self.assertEqual(working["limited"]["state"], "working")
+        save(self.cli, "limited", steps, modified=t + 3, user_at=t)
+        stopped = discover(self.cli[0], t, working)
+        entry = stopped["limited"]
+        self.assertEqual((entry["state"], entry["idle_reason"], entry["unread_done"]),
+                         ("idle", "quota_exhausted", False))
+        steps.append(step(2, "USER_INPUT", t + 4, "Next."))
+        save(self.cli, "limited", steps, modified=t + 5, user_at=t + 4, index=2, busy=True)
+        resumed = discover(self.cli[0], t, stopped)["limited"]
+        self.assertEqual(resumed["state"], "working")
+        self.assertNotIn("idle_reason", resumed)
+
+    def test_confirmed_transcript_reason_enriches_an_already_idle_stop_without_reopening_it(self):
+        t = time.time() - 10
+        target = self.cli[0] / "antigravity-status.json"
+        steps = [step(0, "USER_INPUT", t, "Start."),
+                 step(1, "ERROR_MESSAGE", t + 1, "Too many requests", status="ERROR")]
+        save(self.cli, "limited", steps, modified=t + 2, user_at=t)
+        old = {"state": "idle", "termination_reason": "ERROR", "turn_input_step": 0,
+               "updated_at": t + 3, "turn_started_at": t, "name": "Existing title", "unread_done": False,
+               "summary_source": "cli"}
+        save_status_data({"sessions": {"limited": old}}, target)
+        self.assertEqual(recover("antigravity", target, self.cli[0], t - 1), 1)
+        self.assertEqual(load_status_strict(target)["sessions"]["limited"], {**old, "idle_reason": "rate_limited"})
 
     def test_resume_reuses_session_and_never_reuses_previous_reply(self):
         cli = self.cli

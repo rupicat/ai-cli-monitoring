@@ -30,6 +30,7 @@ class SessionRow:
     interrupted: bool = False
     is_internal: bool = False
     is_subsession: bool = False
+    idle_reason: str = ""
 
 
 @dataclass(frozen=True)

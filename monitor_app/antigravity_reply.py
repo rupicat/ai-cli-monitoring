@@ -100,6 +100,24 @@ def read_start_progress(
     return None, preview if reached_start else ""
 
 
+def read_latest_error_step(transcript_path: object) -> int | None:
+    """Read the latest published error index to reject late terminal hooks."""
+    path = _transcript_path(transcript_path)
+    if path is None:
+        return None
+    for line in reversed(_tail_lines(path, allow_partial=True)):
+        if b'"ERROR_MESSAGE"' not in line:
+            continue
+        try:
+            step = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(step, dict) and step.get("type") == "ERROR_MESSAGE":
+            index = step.get("step_index")
+            return index if type(index) is int else None
+    return None
+
+
 def read_final_reply(transcript_path: object, step_floor: int) -> str:
     """Try one bounded reread if Antigravity has yet to flush the final record."""
     path = _transcript_path(transcript_path)

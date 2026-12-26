@@ -37,7 +37,7 @@ from monitor_app.qt.theme import SECTION_SIDE_PADDING, role_label, set_look, sty
 from monitor_app.qt.usage_panel import UsagePanel
 from monitor_app.qt.window_frame import WindowFrame
 from monitor_app.service_focus import ServiceFocus
-from monitor_app.session_display import ag_badge_appearance, attention_rows, cl_badge_appearance
+from monitor_app.session_display import ag_badge_appearance, attention_rows, cl_badge_appearance, compact_session_badge
 from monitor_app.session_tree import SessionRow
 
 DARK_THEMES = ("navy", "black")
@@ -287,7 +287,9 @@ class MainWindow(QObject):
         self._claude_usage = ClaudeUsageCache(demo=self.demo)
         self._background = ThreadPoolExecutor(max_workers=4, thread_name_prefix="MonitorIO")
         self._antigravity_usage = AntigravityUsageRefresh(
-            self._background, enabled=not self.demo and self.prefs.show_antigravity_usage,
+            self._background, enabled=not self.demo and (
+                self.prefs.show_antigravity_usage or bool(self.prefs.antigravity_auto_resume_since)
+            ),
         )
         self._usage_refresh = UsageRefreshSchedule(
             self._poller, self._claude_poller, self.prefs.refresh_seconds, antigravity=self._antigravity_usage,
@@ -337,6 +339,8 @@ class MainWindow(QObject):
 
     def _save_placement(self, changes: dict) -> None:
         """Keep where the user put the window. The demo saves nothing, so it does not move the real monitor."""
+        if self.prefs.compact_mode:
+            return
         if self.demo:
             self.prefs = replace(self.prefs, **{
                 name: value for name, value in changes.items()
@@ -406,19 +410,22 @@ class MainWindow(QObject):
         updated = replace(updated, **placement)
         previous, self.prefs = self.prefs, updated
         self.usage.warning_percent = updated.quota_warning_percent
-        mode_changed = updated.window_mode != previous.window_mode
+        mode_changed = (updated.window_mode, updated.compact_mode) != (previous.window_mode, previous.compact_mode)
         if mode_changed:
-            self._views.select_mode(updated)
+            source = self.options.parentWidget() if self.options is not None else None
+            self._views.select_mode(updated, anchor=source if isinstance(source, WindowFrame) else None)
         if height_mode_changed:
-            self.frame.set_automatic_height(updated.uses_automatic_height, updated.window_height)
+            self.frame.set_automatic_height(updated.compact_mode or updated.uses_automatic_height, updated.window_height)
             self._views.update_height_mode(updated)
         paging = ("session_paging", "claude_page_size", "antigravity_page_size", "gpt_page_size")
         if any(getattr(previous, name) != getattr(updated, name) for name in paging):
             self._views.reset_scroll()
             for sessions in (self.claude_list, self.antigravity_list, self.gpt_list):
                 sessions.reset_page()
-        if not self.demo and updated.show_antigravity_usage != previous.show_antigravity_usage:
-            self._antigravity_usage.enabled = updated.show_antigravity_usage
+        ag_usage_needed = updated.show_antigravity_usage or bool(updated.antigravity_auto_resume_since)
+        if not self.demo and (ag_usage_needed != self._antigravity_usage.enabled
+                              or updated.antigravity_auto_resume_since != previous.antigravity_auto_resume_since):
+            self._antigravity_usage.enabled = ag_usage_needed
             self._antigravity_usage.refresh()
         if updated.refresh_seconds != previous.refresh_seconds:
             self._usage_refresh.set_refresh_seconds(updated.refresh_seconds)
@@ -461,11 +468,14 @@ class MainWindow(QObject):
         self.usage.show_codex(language)
         source = self._antigravity_usage
         source.poll()
+        self.sessions.observe_antigravity_quota(source.quotas if not source.failed else [], source.updated_at)
         self.usage.show_antigravity(
             source.quotas, language, loading=source.loading, failed=source.failed,
             updated_at=source.updated_at if self.prefs.show_antigravity_usage else 0.0,
         )
         codex_quotas = self.usage.current[1] if self.usage.current else []
+        self.sessions.observe_codex_quota(codex_quotas if not self.usage.last_error else [],
+                                         self.usage.codex_updated_at)
         confirmed_resets = []
         if self._quota_notifications is not None:
             confirmed_resets = self._quota_notifications.update(
@@ -492,6 +502,10 @@ class MainWindow(QObject):
     def _draw_sessions(self, sessions: SessionList, shown: bool, badge: tuple[str, str, str],
                        items: tuple[SessionRow, ...], page_size: int) -> None:
         if self._attention_only or not shown:
+            return
+        if self.prefs.compact_mode:
+            summary = compact_session_badge(items, self._colors(), self.prefs.language)
+            sessions.render(*summary, (), language=self.prefs.language, page_size=None)
             return
         sessions.render(*badge, items, language=self.prefs.language, keep_folder_context=True,
                         page_size=page_size if self.prefs.session_paging else None)
@@ -590,26 +604,27 @@ class MainWindow(QObject):
             ("antigravity", self.antigravity_header, ag_usage),
             ("codex", self.gpt_header, gpt_usage),
         ):
-            collapsed = service in prefs.collapsed_usage
+            collapsed = not prefs.compact_mode and service in prefs.collapsed_usage
             summary, detail = self.usage.compact_usage(service, prefs.language) if enabled and collapsed else ("", "")
             header.show_usage_control(enabled=enabled, collapsed=collapsed, summary=summary,
-                                      detail=detail, language=prefs.language)
-        claude_cards = claude_usage and "claude" not in prefs.collapsed_usage
-        ag_cards = ag_usage and "antigravity" not in prefs.collapsed_usage
-        gpt_cards = gpt_usage and "codex" not in prefs.collapsed_usage
+                                      detail=detail, language=prefs.language, compact=prefs.compact_mode)
+            self.usage.show_compact(service, prefs.language, enabled=enabled and prefs.compact_mode)
+        claude_body = claude_usage and (prefs.compact_mode or "claude" not in prefs.collapsed_usage)
+        ag_body = ag_usage and (prefs.compact_mode or "antigravity" not in prefs.collapsed_usage)
+        gpt_body = gpt_usage and (prefs.compact_mode or "codex" not in prefs.collapsed_usage)
         for part, shown in (
             (self.empty_attention, filtering and not any(waiting.values())),
             (self.claude_header, claude_usage or claude_sessions),
-            (self.usage.claude, claude_cards),
-            (self.claude_divider, claude_cards and claude_sessions),
+            (self.usage.claude, claude_body),
+            (self.claude_divider, claude_body and claude_sessions),
             (self.claude_list, claude_sessions),
             (self.antigravity_header, ag_usage or ag_sessions),
-            (self.usage.antigravity, ag_cards),
-            (self.antigravity_divider, ag_cards and ag_sessions),
+            (self.usage.antigravity, ag_body),
+            (self.antigravity_divider, ag_body and ag_sessions),
             (self.antigravity_list, ag_sessions),
             (self.gpt_header, gpt_usage or gpt_sessions),
-            (self.usage.codex, gpt_cards),
-            (self.gpt_divider, gpt_cards and gpt_sessions),
+            (self.usage.codex, gpt_body),
+            (self.gpt_divider, gpt_body and gpt_sessions),
             (self.gpt_list, gpt_sessions),
         ):
             part.setVisible(shown)
@@ -810,6 +825,7 @@ class MainWindow(QObject):
         if self._record_watcher is not None:
             self._record_watcher.close()
         self._antigravity_usage.close()
+        self.sessions.close()
         self._background.shutdown(wait=False, cancel_futures=True)
         for source in (self._approval_watch, self._claude_poller):
             try:

@@ -83,6 +83,11 @@ def record_hook_event(
                 and timestamp - record_timestamp(snapshot.get("updated_at")) < 30):
             return
     reply_preview = make_reply_preview(payload.get("last_assistant_message")) if event == "Stop" else ""
+    hook_failure = None
+    if event == "Stop" and (transcript := record_text(payload.get("transcript_path"))):
+        from monitor_app.codex_session_recovery import latest_codex_failure
+
+        hook_failure = latest_codex_failure(transcript, record_text(payload.get("turn_id")))
     with status_file_lock(target):
         data = read_codex_data(target, attempts=8)
         sessions = data["sessions"]
@@ -116,11 +121,15 @@ def record_hook_event(
             if previous:
                 return  # Opening or compacting the thread does not change its last activity.
         elif event == "UserPromptSubmit":
-            if turn_id and turn_id == previous_turn and (state in ("waiting", "done") or previous.get("interrupted")):
+            if turn_id and turn_id == previous_turn and (
+                state in ("waiting", "done") or previous.get("interrupted") or previous.get("turn_failed")
+            ):
                 return  # The transcript or a later hook has already advanced this turn.
             state = "working"
         elif event in ("PermissionRequest", "PreToolUse"):
-            if turn_id and turn_id == previous_turn and (state == "done" or previous.get("interrupted")):
+            if turn_id and turn_id == previous_turn and (
+                state == "done" or previous.get("interrupted") or previous.get("turn_failed")
+            ):
                 return
             if not tool_use_id or not any(item[0] == tool_use_id for item in pending):
                 pending.append([tool_use_id, tool])
@@ -135,9 +144,11 @@ def record_hook_event(
                 return
             state = "waiting" if pending else "working"
         elif event == "Stop":
+            if previous.get("turn_failed") and (not turn_id or turn_id == previous_turn):
+                return
             if previous.get("interrupted") and (not turn_id or turn_id == previous_turn):
                 return
-            if turn_id and turn_id == previous_turn and state == "done":
+            if hook_failure is None and turn_id and turn_id == previous_turn and state == "done":
                 # Transcript recovery can record completion before the hook arrives.
                 # Enrich that same turn without restoring an acknowledged completion.
                 if payload.get("stop_hook_active") is True or (reply_preview and not previous.get("reply_preview")):
@@ -148,7 +159,7 @@ def record_hook_event(
                     sessions[session_id] = previous
                     save_status_data(data, target)
                 return
-            state = "done"
+            state = "idle" if hook_failure is not None else "done"
         elif event in ("Interrupt", "SessionEnd"):
             if state not in ("working", "waiting"):
                 return  # Keep an unread completion and preserve parents when Codex unloads a thread.
@@ -171,7 +182,14 @@ def record_hook_event(
             entry.pop("start_preview", None)
         entry.pop("waiting_id", None)
         entry.pop("waiting_tool", None)
-        if event == "Stop" and reply_preview and (turn_id or not previous_turn):
+        if event in ("UserPromptSubmit", "Stop", "Interrupt", "SessionEnd"):
+            entry.pop("idle_reason", None)
+            entry.pop("turn_failed", None)
+        if hook_failure is not None:
+            entry["turn_failed"] = True
+            if hook_failure:
+                entry["idle_reason"] = hook_failure
+        if event == "Stop" and state == "done" and reply_preview and (turn_id or not previous_turn):
             entry["reply_preview"] = reply_preview
         elif event == "Stop" or state != "done":
             entry.pop("reply_preview", None)

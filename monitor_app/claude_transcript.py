@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from monitor_app.claude_limit import claude_limit_reason
 from monitor_app.session_reply import make_reply_preview, make_start_preview
 from monitor_app.session_state import clean_prompt
 
@@ -87,6 +88,8 @@ class TranscriptState:
     effort: str = ""
     interruption: tuple[str, str, float] | None = None
     turn: TranscriptTurn | None = None
+    limit_failure: tuple[str, float] | None = None
+    latest_work_at: float = 0.0
 
 
 EMPTY_TRANSCRIPT = TranscriptState()
@@ -176,8 +179,8 @@ def _public_message(record: dict, session_id: str, role: str) -> dict:
     return message if isinstance(message, dict) and message.get("role") == role else {}
 
 
-def _user_turn(record: dict, session_id: str, start_preview: str, finished: bool) -> TranscriptTurn | None:
-    if record.get("rowSource") not in (None, "local"):
+def _user_prompt(record: dict, session_id: str) -> str | None:
+    if record.get("rowSource") not in (None, "local", "recorded"):
         return None
     message = _public_message(record, session_id, "user")
     content = message.get("content")
@@ -193,6 +196,10 @@ def _user_turn(record: dict, session_id: str, start_preview: str, finished: bool
     if content.lstrip().startswith(("<command-name>", "<local-command-caveat>",
                                     "<local-command-stdout>", "<local-command-stderr>")):
         return None
+    return content
+
+
+def _user_turn(record: dict, content: str, start_preview: str, finished: bool) -> TranscriptTurn | None:
     prompt_id = record.get("promptId")
     started_at = _record_time(record)
     if not started_at or not isinstance(prompt_id, str) or not prompt_id:
@@ -220,10 +227,11 @@ def _read_transcript_state(transcript: str, _stamp: tuple[int, int, int, int], s
         fh.seek(max(0, fh.tell() - MODEL_SCAN_BYTES))
         chunk = fh.read(MODEL_SCAN_BYTES)
     request = assistant = ("", "")
-    interruption = turn = None
+    interruption = turn = limit_failure = None
+    check_limit = bool(session_id)
     newer_request = False
     finished = None
-    updated_at = 0.0
+    updated_at = latest_work_at = 0.0
     reply = start_preview = ""
     for raw in reversed(chunk.split(b"\n")):
         header = raw[:200]
@@ -239,6 +247,9 @@ def _read_transcript_state(transcript: str, _stamp: tuple[int, int, int, int], s
         kind = record.get("type")
         if kind == "api-request":
             newer_request = True
+            check_limit = False
+            if record.get("sessionId") == session_id:
+                latest_work_at = max(latest_work_at, _record_time(record))
             params = record.get("params")
             if not request[0] and isinstance(params, dict) and isinstance(model := params.get("model"), str) and model.strip():
                 config = params.get("output_config")
@@ -251,6 +262,21 @@ def _read_transcript_state(transcript: str, _stamp: tuple[int, int, int, int], s
                 effort = record.get("effort")
                 assistant = model.strip(), effort.strip() if isinstance(effort, str) else ""
             public = _public_message(record, session_id, "assistant")
+            if public and record.get("isApiErrorMessage") is True:
+                if check_limit:
+                    blocks = public.get("content")
+                    messages = ([block.get("text") for block in blocks if isinstance(block, dict)]
+                                if isinstance(blocks, list) else [blocks])
+                    failed_at = _record_time(record)
+                    if failed_at and (reason := claude_limit_reason(record.get("error"), *messages)):
+                        limit_failure = reason, failed_at
+                    check_limit = False
+                if finished is None:
+                    finished = False
+                continue
+            if public:
+                check_limit = False
+                latest_work_at = max(latest_work_at, _record_time(record))
             if public and not updated_at:
                 updated_at = _record_time(record)
             if finished is None and public.get("stop_reason") in ("tool_use", "end_turn"):
@@ -265,7 +291,12 @@ def _read_transcript_state(transcript: str, _stamp: tuple[int, int, int, int], s
         elif kind == "user":
             if may_interrupt:
                 interruption = _read_interruption(record)
-            turn = _user_turn(record, session_id, start_preview, bool(finished))
+            content = _user_prompt(record, session_id)
+            if content is not None:
+                check_limit = False  # errors before this prompt cannot describe it
+                latest_work_at = max(latest_work_at, _record_time(record))
+                if record.get("rowSource") != "recorded":
+                    turn = _user_turn(record, content, start_preview, bool(finished))
             if turn is not None:
                 turn = replace(turn, updated_at=max(updated_at, turn.started_at),
                                reply=reply, cwd=str(record.get("cwd") or ""))
@@ -273,7 +304,7 @@ def _read_transcript_state(transcript: str, _stamp: tuple[int, int, int, int], s
         if not session_id and request[0]:
             break
     model_info = request if request[0] else assistant
-    return TranscriptState(*model_info, interruption, turn)
+    return TranscriptState(*model_info, interruption, turn, limit_failure, latest_work_at)
 
 
 def transcript_interruption_at(

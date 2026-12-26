@@ -19,6 +19,7 @@ from monitor_app.quota_alerts import DEFAULT_QUOTA_WARNING_PERCENT
 from monitor_app.qt.theme import FONT_FAMILY, SECTION_SIDE_PADDING, role_label, set_look, text_pixels
 
 BAR_HEIGHT = 6
+COMPACT_BAR_HEIGHT = 3
 STALE_RED = "#e5484d"
 Colors = Callable[[], dict[str, str]]
 ANTIGRAVITY_GROUPS = ("gemini", "claude_gpt")
@@ -33,11 +34,11 @@ DEMO_ANTIGRAVITY_QUOTAS = [
 class QuotaBar(QWidget):
     """A rounded track filled from the left by the share that remains."""
 
-    def __init__(self, colors: Colors) -> None:
+    def __init__(self, colors: Colors, *, height: int = BAR_HEIGHT) -> None:
         super().__init__()
         self._colors = colors
         self.remaining, self.color = 0, ""
-        self.setFixedHeight(BAR_HEIGHT)
+        self.setFixedHeight(height)
 
     def show_share(self, remaining: int, color: str) -> None:
         if (remaining, color) != (self.remaining, self.color):
@@ -48,12 +49,12 @@ class QuotaBar(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        width = self.width()
+        width, height = self.width(), self.height()
         for extent, color in ((width, self._colors()["track"]), (round(width * self.remaining / 100), self.color)):
             if extent > 0:
                 painter.setBrush(QColor(color))
                 # A fill narrower than the bar is tall stays a rounded sliver, as wide as it should be.
-                painter.drawRoundedRect(QRectF(0, 0, extent, BAR_HEIGHT), min(BAR_HEIGHT, extent) / 2, BAR_HEIGHT / 2)
+                painter.drawRoundedRect(QRectF(0, 0, extent, height), min(height, extent) / 2, height / 2)
 
 
 class QuotaCard(QWidget):
@@ -99,6 +100,54 @@ class QuotaCard(QWidget):
                 label.setStyleSheet(f"color: {color};")
 
 
+class CompactQuotaRow(QWidget):
+    """Show one remaining limit and its reset above a thin bar."""
+
+    def __init__(self, colors: Colors) -> None:
+        super().__init__()
+        self.setObjectName("compact_quota_row")
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        caption = QHBoxLayout()
+        caption.setSpacing(8)
+        self.amount = role_label("note", wrap=False, inset=0)
+        self.reset = role_label("note", inset=0)
+        self.reset.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        caption.addWidget(self.amount)
+        caption.addWidget(self.reset, 1)
+        self.bar = QuotaBar(colors, height=COMPACT_BAR_HEIGHT)
+        column.addLayout(caption)
+        column.addWidget(self.bar)
+
+    def show_quota(self, quota: Quota, language: str, color: str, *, hide_missing_reset: bool = False) -> None:
+        self.amount.setText(_quota_amount(quota, language))
+        self.reset.setVisible(quota.resets_at is not None or not hide_missing_reset)
+        self.reset.setText(quota.reset_text(language))
+        self.bar.show_share(quota.remaining, color)
+
+
+class CompactUsage(QWidget):
+    """Place the condensed quota rows together, above the service's session status."""
+
+    def __init__(self, colors: Colors) -> None:
+        super().__init__()
+        self.setObjectName("compact_usage")
+        column = QVBoxLayout(self)
+        column.setContentsMargins(SECTION_SIDE_PADDING, 2, SECTION_SIDE_PADDING, 5)
+        column.setSpacing(4)
+        self.status = role_label("note", inset=0)
+        self.rows = [CompactQuotaRow(colors), CompactQuotaRow(colors)]
+        column.addWidget(self.status)
+        for row in self.rows:
+            column.addWidget(row)
+
+
+def _quota_amount(quota: Quota, language: str) -> str:
+    window = usage_display.short_quota_label(quota.duration_minutes, language)
+    return f"{window} {quota.remaining}%".strip()
+
+
 class StaleMark(QWidget):
     """The red ! beside the Claude heading while the saved Claude usage is old. Its tooltip says why."""
 
@@ -138,6 +187,7 @@ class UsagePanel:
         self._codex_updated_at = 0.0
         self._antigravity_updated_at = 0.0
         self._antigravity_quotas: list[AntigravityQuota] = []
+        self._antigravity_failed = False
 
         self.stale_mark = StaleMark()
         self.stale_mark.hide()
@@ -146,7 +196,9 @@ class UsagePanel:
         self._claude_empty = role_label("note")
         self._claude_empty.setContentsMargins(3, 3, 3, 7)
         self._claude_cards = [QuotaCard(colors) for _ in range(2)]
-        self._fill_section(self.claude, self._claude_empty, *self._claude_cards)
+        self._regular: dict[str, QWidget] = {}
+        self._compact: dict[str, CompactUsage] = {}
+        self._fill_section("claude", self.claude, self._claude_empty, *self._claude_cards)
         self.antigravity = QWidget()
         self.antigravity.setObjectName("antigravity_usage")
         self._ag_status = role_label("note")
@@ -159,7 +211,7 @@ class UsagePanel:
             cards = [QuotaCard(colors), QuotaCard(colors)]
             self._ag_groups[group] = title, cards
             parts.extend((title, *cards))
-        self._fill_section(self.antigravity, *parts)
+        self._fill_section("antigravity", self.antigravity, *parts)
         self.codex = QWidget()
         self.codex.setObjectName("codex_usage")
         self._status = role_label("note")
@@ -167,18 +219,27 @@ class UsagePanel:
         self._codex_cards = [QuotaCard(colors) for _ in range(2)]
         self._credits = role_label("note")
         self._credits.setContentsMargins(3, 3, 3, 11)
-        self._fill_section(self.codex, self._status, *self._codex_cards, self._credits)
+        self._fill_section("codex", self.codex, self._status, *self._codex_cards, self._credits)
 
-    @staticmethod
-    def _fill_section(section: QWidget, *parts: QWidget) -> None:
-        column = QVBoxLayout(section)
+    def _fill_section(self, service: str, section: QWidget, *parts: QWidget) -> None:
+        outer = QVBoxLayout(section)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        regular = self._regular[service] = QWidget()
+        compact = self._compact[service] = CompactUsage(self._colors)
+        outer.addWidget(regular)
+        outer.addWidget(compact)
+        compact.hide()
+
+        column = QVBoxLayout(regular)
         column.setContentsMargins(SECTION_SIDE_PADDING, 0, SECTION_SIDE_PADDING, 0)
         column.setSpacing(0)
         for part in parts:
             part.hide()
             column.addWidget(part)
 
-    def _show_cards(self, cards: list[QuotaCard], quotas: list[Quota], accent_key: str, language: str,
+    def _show_cards(self, cards: list[QuotaCard] | list[CompactQuotaRow], quotas: list[Quota],
+                    accent_key: str, language: str,
                     *, hide_missing_reset: bool = False) -> None:
         accent = self._colors()[accent_key]
         for index, card in enumerate(cards):
@@ -204,7 +265,7 @@ class UsagePanel:
         self._antigravity_updated_at = updated_at
         if self._demo:
             quotas = DEMO_ANTIGRAVITY_QUOTAS
-        self._antigravity_quotas = quotas
+        self._antigravity_quotas, self._antigravity_failed = quotas, failed and not loading
         messages = []
         if self._demo:
             messages.append(text(language, "usage.demo"))
@@ -258,23 +319,52 @@ class UsagePanel:
         self._credits.setText(credits.render(language) if credits else "")
         self._credits.setVisible(bool(credits))
 
+    def show_compact(self, service: str, language: str, *, enabled: bool) -> None:
+        self._regular[service].setVisible(not enabled)
+        panel = self._compact[service]
+        panel.setVisible(enabled)
+        if not enabled:
+            return
+        quotas, detail = self._summary_quotas(service, language)
+        panel.setToolTip(detail)
+        panel.status.setText(self._empty_summary(service, language))
+        panel.status.setVisible(not quotas)
+        accent_key = {"claude": "claude", "antigravity": "action", "codex": "accent"}[service]
+        self._show_cards(panel.rows, quotas, accent_key, language)
+
     def compact_usage(self, service: str, language: str) -> tuple[str, str]:
-        """Use the lowest remaining value for each window and label its source in the tooltip."""
+        """Return the heading summary when regular usage cards are collapsed."""
+        quotas, detail = self._summary_quotas(service, language)
+        summary = " · ".join(_quota_amount(quota, language) for quota in quotas)
+        return summary or self._empty_summary(service, language), detail
+
+    def _empty_summary(self, service: str, language: str) -> str:
         if service == "antigravity":
-            values = [(quota.duration_minutes, quota.remaining_percent,
-                       text(language, f"usage.antigravity_{quota.group}")) for quota in self._antigravity_quotas]
+            key = "usage.unavailable_short" if self._antigravity_failed else "usage.loading_short"
+            return text(language, key)
+        return "—"
+
+    def _summary_quotas(self, service: str, language: str) -> tuple[list[Quota], str]:
+        """Pair each window's lowest remaining quota with its own reset time."""
+        if service == "antigravity":
+            if not self._antigravity_quotas:
+                return [], self._ag_status.text()
+            values = [
+                (Quota("", q.remaining_percent, int(q.reset_at) if q.reset_at is not None else None, q.duration_minutes),
+                 text(language, f"usage.antigravity_{q.group}"))
+                for q in self._antigravity_quotas
+            ]
         else:
             quotas = (usage_display.claude_quotas(self.claude_usage) if service == "claude"
                       else self.current[1] if self.current else [])
-            values = [(quota.duration_minutes, quota.remaining, quota.label_for(language)) for quota in quotas]
-        lowest: dict[int | None, int] = {}
-        details = []
-        for duration, remaining, label in values:
-            lowest[duration] = min(remaining, lowest.get(duration, remaining))
-            details.append(f"{label} · {usage_display.short_quota_label(duration, language)} {remaining}%")
-        parts = [f"{usage_display.short_quota_label(duration, language)} {remaining}%".strip()
-                 for duration, remaining in sorted(lowest.items(), key=lambda pair: pair[0] or 0)]
-        return " · ".join(parts) or "—", "\n".join(details)
+            values = [(quota, quota.label_for(language)) for quota in quotas]
+
+        lowest: dict[int | None, Quota] = {}
+        for quota, _ in sorted(values, key=lambda item: (item[0].remaining, item[0].resets_at or float("inf"))):
+            lowest.setdefault(quota.duration_minutes, quota)
+        details = [f"{label} · {_quota_amount(quota, language)} · {quota.reset_text(language)}"
+                   for quota, label in values]
+        return sorted(lowest.values(), key=lambda quota: quota.duration_minutes or 0), "\n".join(details)
 
     def last_refresh_message(self, language: str) -> str:
         return usage_display.last_refresh_message(

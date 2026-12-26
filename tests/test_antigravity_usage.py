@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from monitor_app import antigravity_usage
+from monitor_app import antigravity_cli, antigravity_usage
 from monitor_app.antigravity_usage import AntigravityQuota, fetch_antigravity_usage, parse_antigravity_usage
 from monitor_app.cli_discovery import PROBE_ENV
 
@@ -70,7 +70,7 @@ class AntigravityQuotaTests(unittest.TestCase):
 
 class AntigravityQuotaProbeTests(unittest.TestCase):
     def setUp(self):
-        self.executable = self.enter_patch("_agy_executable", return_value="agy-test")
+        self.executable = self.enter_patch("find_agy_executable", return_value="agy-test")
         self.start = self.enter_patch("subprocess.Popen")
         self.process = self.start.return_value
         self.process.returncode = 0
@@ -98,6 +98,18 @@ class AntigravityQuotaProbeTests(unittest.TestCase):
         self.assertEqual(options["env"]["AGY_CLI_DISABLE_AUTO_UPDATE"], "true")
         self.assertEqual(options["creationflags"], getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(options["start_new_session"], os.name != "nt")
+
+    @unittest.skipUnless(os.name == "nt", "Windows bundle DLL path")
+    def test_windows_bundle_restores_its_dll_directory_if_the_cli_does_not_start(self):
+        with patch.object(antigravity_cli.sys, "_MEIPASS", "bundle-directory", create=True), \
+             patch("ctypes.windll.kernel32.SetDllDirectoryW") as set_directory:
+            def fail_in_clean_environment(*args, **kwargs):
+                set_directory.assert_called_once_with(None)
+                raise FileNotFoundError
+
+            self.start.side_effect = fail_in_clean_environment
+            self.assertEqual(fetch_antigravity_usage(), [])
+            self.assertEqual([entry.args for entry in set_directory.call_args_list], [(None,), ("bundle-directory",)])
 
     def test_missing_or_failed_cli_has_no_sample(self):
         self.executable.return_value = None

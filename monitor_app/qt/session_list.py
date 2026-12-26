@@ -4,15 +4,15 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable
 
-from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QEnterEvent, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen, QResizeEvent
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from monitor_app.monitor_i18n import text
 from monitor_app.monitor_session_folders import FolderControl, fold_session_folders, folder_pages
 from monitor_app.qt.session_dot import SessionDots
-from monitor_app.qt.theme import role_label, set_look
-from monitor_app.session_display import PIN_NEEDLE, PIN_RED, SESSION_STATES, activity_text
+from monitor_app.qt.theme import LABEL_INSET, role_label, set_look
+from monitor_app.session_display import PIN_NEEDLE, PIN_RED, SESSION_STATES, activity_text, idle_reason_text
 from monitor_app.session_reply import fit_reply_preview
 from monitor_app.session_tree import SessionRow
 
@@ -206,6 +206,28 @@ class SessionLine(QFrame):
             super().keyPressEvent(event)
 
 
+class SessionBadge(QLabel):
+    """Prefer enough width for each status line and wrap when the window is too narrow."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("session_badge")
+        self.setProperty("role", "badge")
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setContentsMargins(LABEL_INSET, LABEL_INSET, LABEL_INSET, LABEL_INSET)
+
+    def sizeHint(self) -> QSize:
+        size = super().sizeHint()
+        if self.wordWrap():
+            metrics = self.fontMetrics()
+            line_width = max((metrics.horizontalAdvance(line) for line in self.text().splitlines()), default=0)
+            margins = self.contentsMargins()
+            width = max(size.width(), line_width + margins.left() + margins.right() + 2)
+            size.setWidth(width)
+            size.setHeight(super().heightForWidth(width))
+        return size
+
+
 class SessionList(QWidget):
     """One service's sessions. With no session it shows the service's status instead: a dot and a few words."""
 
@@ -234,8 +256,7 @@ class SessionList(QWidget):
         status_row.setContentsMargins(0, 3, 0, 0)
         status_row.setSpacing(6)
         self.status_dot = dots.make_dot(11)
-        self.badge = role_label("badge", wrap=False)
-        self.badge.setObjectName("session_badge")
+        self.badge = SessionBadge()
         status_row.addStretch(1)
         status_row.addWidget(self.status_dot)
         status_row.addWidget(self.badge)
@@ -260,6 +281,7 @@ class SessionList(QWidget):
         page_size is how many sessions one page holds, or None to show all on one page. keep_folder_context
         folds sessions under their folder lines and keeps a folder line on every page of its sessions.
         """
+        self.badge.setWordWrap(dot_state == "idle" or "\n" in status)
         self.badge.setText(status)
         if status_color != self._status_color:  # setting a style sheet redraws the label, changed or not
             self._status_color = status_color
@@ -386,8 +408,10 @@ class SessionList(QWidget):
             fallback = text(language, f"session.{item.state}") if item.state in SESSION_STATES else item.state
             line.name.setText(item.title or fallback)
 
-            activity = (text(language, "session.interrupted") if item.interrupted
-                        else activity_text(item.state, item.updated_at, self._waiting_label, language))
+            activity = idle_reason_text(item.idle_reason, language) if item.state == "idle" else ""
+            if not activity:
+                activity = (text(language, "session.interrupted") if item.interrupted
+                            else activity_text(item.state, item.updated_at, self._waiting_label, language))
             context = "" if item.context_percent is None else text(language, "session.context",
                                                                    percent=item.context_percent)
             meta = " · ".join(part for part in (item.model, context, activity) if part)

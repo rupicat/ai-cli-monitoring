@@ -24,7 +24,7 @@ from monitor_app.monitor_preferences import MIN_WINDOW_WIDTH, Preferences, load_
 from monitor_app.monitor_usage import Quota
 from monitor_app.qt import main_window
 from monitor_app.qt.main_window import MainWindow
-from monitor_app.qt.usage_panel import QuotaCard
+from monitor_app.qt.usage_panel import BAR_HEIGHT, CompactUsage, QuotaCard
 from monitor_app.service_focus import ServiceFocus
 from monitor_app.session_tree import SessionRow
 from monitor_app.usage_display import LOW_QUOTA_COLOR
@@ -92,6 +92,202 @@ class MainWindowSectionTests(QtTestCase):
         window.prefs = replace(window.prefs, show_claude_usage=False)
         self.refresh(window)
         self.assertEqual(self.shown_names(window), {"gpt_header", "codex_usage"})
+
+    def test_compact_mode_summarizes_all_services_and_preserves_details(self):
+        now = time.time()
+        rows = (
+            SessionRow("working", "Running title", session_id="running"),
+            SessionRow("approval_required", "Waiting title", session_id="waiting"),
+            SessionRow("done", "Finished title", session_id="done"),
+        )
+        soon, later = int(now + 2 * 3600 + 15 * 60 + 40), int(now + 2 * 86400 + 3 * 3600 + 40)
+        self.claude_usage.data = ClaudeUsage(ClaudeWindow(10, soon), ClaudeWindow(60, later), saved_at=now)
+        self.antigravity_fetch.return_value = [
+            AntigravityQuota("gemini", 300, 80, soon),
+            AntigravityQuota("claude_gpt", 300, 95, now + 600),
+            AntigravityQuota("gemini", 10080, 90, now + 86400),
+            AntigravityQuota("claude_gpt", 10080, 55, later),
+        ]
+        self.sessions.cl_status = ClaudeStatus(items=rows)
+        self.sessions.ag_status = AntigravityStatus(items=rows)
+        self.sessions.gpt_status = CodexStatus(items=rows)
+        prefs = Preferences(language="en", collapsed_usage=("antigravity",))
+        window = self.window(prefs, demo=False)
+        window._inbox.put(("ok", ("", [Quota("", 70, soon, 300), Quota("", 45, later, 10080)], None)))
+        self.wait_for(lambda: self.antigravity_fetch.called and not window._antigravity_usage.loading)
+        self.refresh(window)
+
+        window.apply_preferences(replace(window.prefs, compact_mode=True))
+        services = (
+            (window.claude_header, window.usage.claude, window.claude_divider, window.claude_list, (90, 40)),
+            (window.antigravity_header, window.usage.antigravity, window.antigravity_divider, window.antigravity_list,
+             (80, 55)),
+            (window.gpt_header, window.usage.codex, window.gpt_divider, window.gpt_list, (70, 45)),
+        )
+        for header, usage, divider, sessions, remaining in services:
+            compact = usage.findChild(CompactUsage)
+            self.assertTrue(compact.isVisible())
+            self.assertFalse(header.usage_summary.isVisible())
+            self.assertFalse(header.usage_toggle.isVisible())
+            self.assertFalse(any(card.isVisible() for card in usage.findChildren(QuotaCard)))
+            self.assertTrue(divider.isVisible())
+            self.assertLess(usage.y(), divider.y())
+            self.assertLess(divider.y(), sessions.y())
+            for row, percent, reset in zip(compact.rows, remaining, ("2h 15m", "2d 3h")):
+                self.assertTrue(row.isVisible())
+                self.assertIn(f"{percent}%", row.amount.text())
+                self.assertIn(reset, row.reset.text())
+                self.assertEqual(row.bar.remaining, percent)
+                self.assertLess(row.bar.height(), BAR_HEIGHT)
+            self.assertEqual(sessions.badge.text(), "Waiting 1 · Working 1 · Done 1")
+            self.assertEqual(sessions.rows_in_view(), ())
+
+        window.apply_preferences(replace(window.prefs, language="ko", text_scale=150))
+        self.refresh(window)
+        self.assertEqual(window.frame.layout_geometry()[2], MIN_WINDOW_WIDTH)
+        for _, usage, _, _, _ in services:
+            compact = usage.findChild(CompactUsage)
+            for row, reset in zip(compact.rows, ("2시간 15분", "2일 3시간")):
+                label = row.reset
+                self.assertIn(reset, label.text())
+                self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+        window.apply_preferences(replace(window.prefs, language="en", text_scale=prefs.text_scale))
+
+        window.toggle_attention()
+        self.assertEqual([row.title for row in window.claude_list.visible_rows], ["Waiting title"])
+        self.assertTrue(all(not usage.isVisible() and not divider.isVisible()
+                            for _, usage, divider, _, _ in services))
+        window.toggle_attention()
+        window.apply_preferences(replace(window.prefs, compact_mode=False))
+        self.assertIn("claude_usage", self.shown_names(window))
+        self.assertNotIn("antigravity_usage", self.shown_names(window))
+        self.assertEqual(window.prefs.collapsed_usage, ("antigravity",))
+        self.assertGreater(len(window.claude_list.visible_rows), 1)
+
+    def test_claude_limit_reasons_show_in_full_and_compact_views_without_attention(self):
+        now = time.time()
+        self.sessions.cl_status = ClaudeStatus(items=(
+            SessionRow("idle", "Limited", session_id="quota", idle_reason="quota_exhausted", updated_at=now),
+            SessionRow("idle", "Throttled", session_id="rate", idle_reason="rate_limited", updated_at=now),
+            SessionRow("working", "Running", session_id="work", updated_at=now),
+        ))
+        window = self.window(Preferences(language="ko", text_scale=150))
+        labels = ("사용 한도 소진 · 초기화 대기", "요청 제한")
+        self.assertTrue(set(labels).issubset(shown_texts(window.claude_list)))
+        self.assertTrue(window.attention_button.isHidden())
+        window.apply_preferences(replace(window.prefs, compact_mode=True))
+        self.refresh(window)
+        badge = window.claude_list.badge
+        self.assertEqual(window.frame.layout_geometry()[2], MIN_WINDOW_WIDTH)
+        self.assertEqual(badge.text().splitlines()[1:], list(labels))
+        self.assertGreaterEqual(badge.height(), badge.heightForWidth(badge.width()))
+        self.assertTrue(window.attention_button.isHidden())
+        self.sessions.cl_status = ClaudeStatus(items=self.sessions.cl_status.items[:1])
+        self.refresh(window)
+        self.assertEqual(badge.text(), labels[0])
+        self.assertGreaterEqual(badge.contentsRect().width(), badge.fontMetrics().horizontalAdvance(labels[0]))
+        self.assertLess(badge.contentsRect().height(), badge.fontMetrics().lineSpacing() * 2)
+        self.sessions.cl_status = ClaudeStatus()
+        self.refresh(window)
+        self.assertEqual(badge.text(), "대기 중")
+
+    def test_codex_and_antigravity_share_the_idle_reason_display(self):
+        self.sessions.gpt_status = CodexStatus(items=(
+            SessionRow("idle", "Codex", session_id="gpt-limit", idle_reason="quota_exhausted"),
+        ))
+        self.sessions.ag_status = AntigravityStatus(items=(
+            SessionRow("idle", "Antigravity", session_id="agy-limit", idle_reason="rate_limited"),
+        ))
+        window = self.window()
+        reason = "Usage limit reached · Waiting for reset"
+        self.assertIn(reason, shown_texts(window.gpt_list))
+        self.assertIn("Rate limited", shown_texts(window.antigravity_list))
+        window.apply_preferences(replace(window.prefs, compact_mode=True))
+        self.refresh(window)
+        self.assertEqual(window.gpt_list.badge.text(), reason)
+        self.assertEqual(window.antigravity_list.badge.text(), "Rate limited")
+        self.assertTrue(window.attention_button.isHidden())
+
+    def test_compact_mode_uses_one_small_window_and_restores_the_regular_layout(self):
+        positions = {
+            "claude": (15, 25, 350, 440),
+            "antigravity": (370, 25, 350, 440),
+            "codex": (15, 465, 350, 260),
+        }
+        for mode in ("integrated", "split"):
+            with self.subTest(mode=mode):
+                prefs = Preferences(language="en", window_mode=mode, window_x=80, window_y=50,
+                                    window_width=450, window_height=540, window_auto_height=False,
+                                    split_window_rectangles=positions)
+                window = self.window(prefs, demo=False)
+                frames = window._views.active_frames()
+                before = tuple(frame.layout_geometry() for frame in frames)
+                window.apply_preferences(replace(window.prefs, compact_mode=True))
+                self.settle()
+                self.assertEqual(window._views.active_frames(), (window.frame,))
+                self.assertEqual(window.frame.layout_geometry()[2], MIN_WINDOW_WIDTH)
+                self.assertLess(window.frame.layout_geometry()[3], 540)
+                self.assertIsNone(window.frame.requested_height)
+                if mode == "split":
+                    self.assertTrue(all(not frame.isVisible() for frame in frames))
+                window.frame.placed.emit({"window_x": 300, "window_width": MIN_WINDOW_WIDTH})
+                self.assertEqual(window.prefs.window_x, prefs.window_x)
+                window.apply_preferences(replace(window.prefs, compact_mode=False))
+                self.settle()
+                self.assertEqual(window._views.active_frames(), frames)
+                self.assertEqual(tuple(frame.layout_geometry() for frame in frames), before)
+                self.assertEqual(load_preferences().window_width, prefs.window_width)
+                window.close()
+
+    def test_compact_mode_uses_the_options_window_source_monitor(self):
+        displays = ((0, 0, 1280, 1000), (-1440, 70, 0, 930))
+        positions = {"claude": (20, 100, 400, 350), "antigravity": (-210, 150, 400, 400), "codex": (460, 100, 400, 350)}
+        prefs = Preferences(language="en", window_mode="split", window_x=410, window_y=100, window_width=450,
+                            split_window_rectangles=positions)
+        with (patch("monitor_app.qt.window_frame.work_areas", return_value=displays),
+              patch("monitor_app.qt.window_dock_controller.work_areas", return_value=displays)):
+            window = self.window(prefs, demo=False)
+            source = window._views.frames["antigravity"]
+            self.assertEqual(source.work_area(), displays[1])
+            before = tuple(frame.layout_geometry() for frame in window._views.active_frames())
+            window.show_options(source)
+            self.assertIs(window.options.parentWidget(), source)
+            window.options._close_saved(replace(window.prefs, compact_mode=True))
+            self.settle()
+            self.assertEqual(window._views.active_frames(), (window.frame,))
+            x, y, width, _ = window.frame.layout_geometry()
+            self.assertEqual((x, y, width), (-MIN_WINDOW_WIDTH, 150, MIN_WINDOW_WIDTH))
+            self.assertEqual(window.frame.work_area(), displays[1])
+            self.assertEqual(load_preferences().window_x, prefs.window_x)
+            window.apply_preferences(replace(window.prefs, compact_mode=False))
+            self.assertEqual(tuple(frame.layout_geometry() for frame in window._views.active_frames()), before)
+
+    def test_saved_split_mode_uses_an_enabled_service_monitor_when_starting_compact(self):
+        displays = ((0, 0, 1280, 1000), (-1440, 70, 0, 930))
+        prefs = Preferences(language="en", window_mode="split", compact_mode=True, window_x=410, window_y=100,
+                            show_claude_usage=False, show_claude_sessions=False,
+                            split_window_rectangles={"claude": (20, 100, 400, 350),
+                                                     "antigravity": (-500, 150, 400, 400)})
+        with patch("monitor_app.qt.window_frame.work_areas", return_value=displays):
+            window = self.window(prefs, demo=False)
+            self.assertEqual(window._views.active_frames(), (window.frame,))
+            self.assertEqual(window.frame.layout_geometry()[:3], (-500, 150, MIN_WINDOW_WIDTH))
+            self.assertEqual(window.frame.work_area(), displays[1])
+
+    def test_compact_antigravity_usage_distinguishes_loading_from_failure(self):
+        prefs = Preferences(language="en", window_mode="split", compact_mode=True)
+        window = self.window(prefs, demo=False)
+        self.assertEqual(window._views.active_frames(), (window.frame,))
+        panel = window.usage
+        compact = panel.antigravity.findChild(CompactUsage)
+        panel.show_antigravity([], "en", loading=True, failed=False, updated_at=0)
+        panel.show_compact("antigravity", "en", enabled=True)
+        self.assertEqual(compact.status.text(), "Loading…")
+        panel.show_antigravity([], "en", loading=False, failed=True, updated_at=0)
+        panel.show_compact("antigravity", "en", enabled=True)
+        self.assertEqual(compact.status.text(), "Unavailable")
+        self.assertTrue(compact.toolTip())
+        self.assertTrue(all(not row.isVisible() for row in compact.rows))
 
     def test_usage_cards_collapse_independently_and_keep_sessions_visible(self):
         for source, status_class in (("cl", ClaudeStatus), ("ag", AntigravityStatus), ("gpt", CodexStatus)):

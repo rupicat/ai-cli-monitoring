@@ -1,6 +1,8 @@
 """Show the options window, try its display settings out on the monitor and save what the user applies."""
 from __future__ import annotations
 
+import time
+
 import logging
 import os
 import subprocess
@@ -253,6 +255,8 @@ class OptionsWindow(QDialog):
         self.auto_height_check = self._check("auto_height_check", self._tr("window_auto_height"),
                                              prefs.uses_automatic_height)
         screen.addWidget(self.auto_height_check)
+        self.compact_mode_check = self._check("compact_mode", self._tr("compact_mode"), prefs.compact_mode)
+        screen.addWidget(self.compact_mode_check)
 
         behavior = self._group(column, self._tr("behavior"))
         described = QVBoxLayout()
@@ -269,6 +273,16 @@ class OptionsWindow(QDialog):
         row.addLayout(described, 1)
         row.addWidget(self.refresh_seconds)
         behavior.addLayout(row)
+        self.codex_auto_resume_check = self._check(
+            "codex_auto_resume", self._tr("codex_auto_resume"), prefs.codex_auto_resume_since > 0,
+        )
+        self.codex_auto_resume_check.setToolTip(self._tr("codex_auto_resume_tip"))
+        behavior.addWidget(self.codex_auto_resume_check)
+        self.antigravity_auto_resume_check = self._check(
+            "antigravity_auto_resume", self._tr("antigravity_auto_resume"), prefs.antigravity_auto_resume_since > 0,
+        )
+        self.antigravity_auto_resume_check.setToolTip(self._tr("antigravity_auto_resume_tip"))
+        behavior.addWidget(self.antigravity_auto_resume_check)
         warning_label = QLabel(self._tr("quota_warning_percent"))
         warning_label.setWordWrap(True)
         self.quota_warning_percent = QSpinBox()
@@ -522,7 +536,8 @@ class OptionsWindow(QDialog):
         current = self._get_preferences()
         automatic = self.auto_height_check.isChecked()
         mode_changed = automatic != current.uses_automatic_height
-        capture_height = mode_changed and not automatic and current.window_mode == "integrated"
+        capture_height = (mode_changed and not automatic and not current.compact_mode
+                          and current.window_mode == "integrated")
         parent = self.parentWidget()
         height = current.window_height
         if capture_height:
@@ -530,11 +545,18 @@ class OptionsWindow(QDialog):
         updated = replace(
             current,
             window_mode=self.window_mode_picker.currentData(),
+            compact_mode=self.compact_mode_check.isChecked(),
             window_auto_height=automatic if mode_changed else current.window_auto_height,
             window_height=height,
             theme=self.theme_picker.currentData(),
             language=self.language_picker.currentData(),
             refresh_seconds=seconds,
+            codex_auto_resume_since=(
+                current.codex_auto_resume_since or time.time()
+            ) if self.codex_auto_resume_check.isChecked() else 0.0,
+            antigravity_auto_resume_since=(
+                current.antigravity_auto_resume_since or time.time()
+            ) if self.antigravity_auto_resume_check.isChecked() else 0.0,
             opacity=self._opacity,
             text_scale=self.text_size_picker.currentData(),
             notify_sound=self.notify_sound_check.isChecked(),

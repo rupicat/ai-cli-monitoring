@@ -18,12 +18,13 @@ import sys
 import time
 from typing import Any
 
-from monitor_app.antigravity_reply import read_final_reply, read_start_progress
+from monitor_app.antigravity_reply import read_final_reply, read_latest_error_step, read_start_progress
 from monitor_app.app_storage import data_directory
 from monitor_app.monitor_preferences import load_preferences
 from monitor_app.session_state import (
     SESSION_TTL_SECONDS, WORKING_STALE_SECONDS, acknowledge_completion, number_or_default, prune_sessions_by_age,
 )
+from monitor_app.provider_limits import antigravity_limit_reason
 from monitor_app.session_tree import SessionCandidate, SessionRow, build_folder_rows, display_name
 from monitor_app.status_store import load_status_strict, save_status_data as save_session_data, status_file_lock
 
@@ -220,11 +221,21 @@ def record_hook_event(
     invocation_floor = payload.get("initialNumSteps") if event_name == "PreInvocation" else None
     transcript_path = payload.get("transcriptPath")
     normal_stop = event_name in DONE_EVENTS and reason.upper() in FINAL_REPLY_REASONS and not payload.get("error")
+    limit = antigravity_limit_reason(payload.get("error")) if event_name in DONE_EVENTS and reason == "ERROR" else None
     snapshot = {}
-    if (normal_stop and payload.get("fullyIdle") is not False) or (event_name in PROGRESS_EVENTS and transcript_path):
+    if (normal_stop and payload.get("fullyIdle") is not False) or limit is not None or (
+        event_name in PROGRESS_EVENTS and transcript_path
+    ):
         previous = load_status_data(target)["sessions"].get(session_id, {})
         snapshot = previous if isinstance(previous, dict) else {}
-    if normal_stop and payload.get("fullyIdle") is not False:
+    error_step = None
+    if limit is not None:
+        reply_step_floor = snapshot.get("reply_step_floor")
+        if type(reply_step_floor) is int:
+            error_step = read_latest_error_step(transcript_path)
+            if limit == "quota_exhausted" and error_step is not None and error_step >= reply_step_floor:
+                input_step, _ = read_start_progress(transcript_path, reply_step_floor, before_step=error_step)
+    elif normal_stop and payload.get("fullyIdle") is not False:
         reply_step_floor = snapshot.get("reply_step_floor")
         if type(reply_step_floor) is int:
             reply_preview = read_final_reply(transcript_path, reply_step_floor)
@@ -256,7 +267,8 @@ def record_hook_event(
         hook_prompt = _clean_prompt(payload)
         previous_prompt = str(existing.get("prompt") or "")
         prompt = hook_prompt or previous_prompt
-        model = _clean_model(payload) or str(existing.get("model") or "")
+        hook_model = _clean_model(payload)
+        model = hook_model or str(existing.get("model") or "")
         extra = {
             "workspace": str(existing.get("workspace") or "") or _workspace_path(payload),  # 묶음 기준(처음 값 유지)
             "started_at": existing.get("started_at") or timestamp,  # 목록 순서 고정용
@@ -275,20 +287,40 @@ def record_hook_event(
             if normal_stop and current_floor is None and existing.get("state") == "done":
                 if str(existing.get("termination_reason") or "").upper() in FINAL_REPLY_REASONS:
                     return data
+            if normal_stop and existing.get("state") == "idle" and existing.get("termination_reason") == "ERROR":
+                return data
+            if limit is not None:
+                if type(current_floor) is int and error_step is not None and error_step < current_floor:
+                    return data
+                if current_floor is None and existing.get("state") == "done" and (
+                    str(existing.get("termination_reason") or "").upper() in FINAL_REPLY_REASONS
+                ):
+                    return data
             # A newer invocation may have started while the transcript flushed.
             if (type(reply_step_floor) is int and reply_step_floor != current_floor
                     and existing.get("state") in ("working", "waiting")):
                 return data
             canceled = reason == "USER_CANCELED"
+            still_working = limit is not None and payload.get("fullyIdle") is False
+            stopped = canceled or limit is not None
             reply_fields: dict[str, Any] = {}
+            if limit and not still_working:
+                reply_fields["idle_reason"] = limit
+                if limit == "quota_exhausted":
+                    if hook_model:
+                        reply_fields["quota_failure_model"] = hook_model
+                    if type(input_step) is int and "turn_input_step" not in progress_fields:
+                        progress_fields["turn_input_step"] = input_step
+            if still_working and type(current_floor) is int:
+                reply_fields["reply_step_floor"] = current_floor
             if reply_preview and reply_step_floor == current_floor:
                 reply_fields["reply_preview"] = reply_preview
             if normal_stop and payload.get("fullyIdle") is False and type(current_floor) is int:
                 reply_fields["reply_step_floor"] = current_floor
             sessions[session_id] = {
-                "state": "idle" if canceled else "done",
+                "state": "working" if still_working else "idle" if stopped else "done",
                 "updated_at": timestamp,
-                "unread_done": not canceled,
+                "unread_done": not stopped,
                 "title": title,
                 "prompt": prompt,
                 "model": model,
@@ -297,7 +329,7 @@ def record_hook_event(
                 **progress_fields,
                 **extra,
             }
-            if not canceled:
+            if not stopped:
                 data["last_completed_at"] = timestamp
         elif event_name in WORKING_EVENTS:
             step_floor = existing.get("reply_step_floor")
@@ -349,7 +381,8 @@ def record_hook_event(
 
 
 def acknowledge_antigravity_status(
-    path: Path | None = None, *, session_id: str | None, through: float, now: float | None = None, pinned: tuple[str, ...] = (),
+    path: Path | None = None, *, session_id: str | None, through: float, now: float | None = None,
+    pinned: tuple[str, ...] = (), resume_checks: frozenset[tuple[str, str]] = frozenset(),
 ) -> AntigravityStatus:
     """Acknowledge completions through the cutoff and return the updated status."""
     timestamp = time.time() if now is None else now
@@ -360,7 +393,7 @@ def acknowledge_antigravity_status(
         if acknowledge_completion(sessions, session_id, through):
             data["sessions"] = sessions
             save_status_data(data, target)
-    return summarize_antigravity_status(data, now=timestamp, pinned=pinned)
+    return summarize_antigravity_status(data, now=timestamp, pinned=pinned, resume_checks=resume_checks)
 
 
 def summarize_antigravity_status(
@@ -369,6 +402,7 @@ def summarize_antigravity_status(
     now: float | None = None,
     pinned: tuple[str, ...] = (),
     db_path: Path | None = None,
+    resume_checks: frozenset[tuple[str, str]] = frozenset(),
 ) -> AntigravityStatus:
     """Compute active working/unread-done counts from status data."""
     timestamp = time.time() if now is None else now
@@ -431,8 +465,11 @@ def summarize_antigravity_status(
         folder = (Path(workspace).name or workspace) if workspace else ""
         label = str(entry.get("name") or "") or str(entry.get("title") or "") or folder
 
+        idle_reason = str(entry.get("idle_reason") or "") if state == "idle" and timestamp - updated_at <= SESSION_TTL_SECONDS else ""
+        if idle_reason == "quota_exhausted" and (session_id, str(entry.get("turn_input_step"))) in resume_checks:
+            idle_reason = "resume_check"
         interrupted = bool(parent_id and state == "idle" and (
-            killed or entry.get("termination_reason") == "USER_CANCELED"
+            killed or idle_reason or entry.get("termination_reason") == "USER_CANCELED"
         ))
 
         def add(row_state: str, active: bool) -> SessionCandidate:
@@ -449,6 +486,7 @@ def summarize_antigravity_status(
                     started_at=number_or_default(entry.get("started_at"), updated_at),
                     session_id=str(session_id),
                     interrupted=interrupted,
+                    idle_reason=idle_reason,
                 ), active, parent_id=parent_id,
                 visible_with_parent=interrupted, completed=state == "done",
             )
@@ -477,7 +515,7 @@ def summarize_antigravity_status(
                 latest_title = str(entry.get("title") or "")
                 latest_detail = format_detail(entry)
         else:
-            add("idle", False)
+            add("idle", bool(idle_reason))
 
     try:
         last_completed_at = float(data.get("last_completed_at", 0.0))
@@ -502,9 +540,13 @@ def read_antigravity_status(
     now: float | None = None,
     pinned: tuple[str, ...] = (),
     db_path: Path | None = None,
+    resume_checks: frozenset[tuple[str, str]] = frozenset(),
 ) -> AntigravityStatus:
     """Read and summarize the current Antigravity status from disk."""
-    return summarize_antigravity_status(load_status_strict(path or antigravity_status_path()), now=now, pinned=pinned, db_path=db_path)
+    return summarize_antigravity_status(
+        load_status_strict(path or antigravity_status_path()), now=now, pinned=pinned,
+        db_path=db_path, resume_checks=resume_checks,
+    )
 
 
 def main() -> int:

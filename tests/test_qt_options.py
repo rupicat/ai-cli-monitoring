@@ -145,6 +145,37 @@ class OptionsWindowTests(OptionsTestCase):
         self.assertEqual(window.autostart_check.isEnabled(), os.name == "nt")
         self.assertFalse(self.options(demo=True).autostart_check.isEnabled())
 
+    def test_codex_auto_resume_is_opt_in_and_saved_only_on_apply(self):
+        self.save.side_effect = save_display_options
+        window = self.options()
+        toggle = self.part(window, QCheckBox, "codex_auto_resume")
+        other = self.part(window, QCheckBox, "antigravity_auto_resume")
+        self.assertFalse(toggle.isChecked())
+        self.assertFalse(other.isChecked())
+        toggle.setChecked(True)
+        other.setChecked(True)
+        self.click(window, "cancel_button")
+        self.save.assert_not_called()
+        self.assertEqual(load_preferences().codex_auto_resume_since, 0)
+        self.assertEqual(load_preferences().antigravity_auto_resume_since, 0)
+
+        window = self.options()
+        self.part(window, QCheckBox, "codex_auto_resume").setChecked(True)
+        self.part(window, QCheckBox, "antigravity_auto_resume").setChecked(True)
+        self.click(window, "save_button")
+        self.wait_for(lambda: self.saved, "Codex auto-resume setting")
+        self.prefs = load_preferences()
+        self.assertGreater(self.prefs.codex_auto_resume_since, 0)
+        self.assertGreater(self.prefs.antigravity_auto_resume_since, 0)
+
+        window = self.options()
+        toggle = self.part(window, QCheckBox, "codex_auto_resume")
+        self.assertTrue(toggle.isChecked())
+        toggle.setChecked(False)
+        self.click(window, "save_button")
+        self.wait_for(lambda: self.saved, "Codex auto-resume disabled")
+        self.assertEqual(load_preferences().codex_auto_resume_since, 0)
+
     def test_window_mode_is_selected_in_options_and_only_saved_on_apply(self):
         self.prefs = Preferences(language="ko")
         self.save.side_effect = save_display_options
@@ -283,12 +314,14 @@ class OptionsWindowTests(OptionsTestCase):
         window.quota_low_check.setChecked(True)
         self.assertEqual(window.quota_warning_percent.value(), 20)
         window.quota_warning_percent.setValue(10)
+        self.assertFalse(window.compact_mode_check.isChecked())
+        window.compact_mode_check.setChecked(True)
         self.prefs = replace(self.prefs, pinned_sessions=("kept",))  # pinned while the options were open
         self.click(window, "save_button")
         self.wait_for(lambda: self.saved, "the save")
         expected = replace(self.prefs, language="ko", theme="black", text_scale=90, opacity=80, refresh_seconds=120,
                            claude_page_size=3, show_antigravity_usage=False, show_antigravity_sessions=False,
-                           notify_sound=False, notify_quota_reset=True, notify_quota_low=True, quota_warning_percent=10)
+                           notify_sound=False, notify_quota_reset=True, notify_quota_low=True, quota_warning_percent=10, compact_mode=True)
         self.assertEqual(self.saved, [expected])
         self.save.assert_called_once_with(expected, False, True)
         self.assertIsNot(threads[0], threading.main_thread())
@@ -562,7 +595,9 @@ class MainWindowOptionsTests(OptionsTestCase):
         self.assertIs(options.parentWidget(), window.frame)
         self.assertIs(self.open_options(window), options)
         # Beside the monitor, and with its borders inside the display.
-        beside = (min(window.frame.x(), DISPLAY[2] - options.frameGeometry().width()), window.frame.y() + 30)
+        frame = options.frameGeometry()
+        beside = (min(window.frame.x(), DISPLAY[2] - frame.width()),
+                  min(window.frame.y() + 30, DISPLAY[3] - frame.height()))
         self.assertGreater(options.frameGeometry().width(), options.width())
         self.assertEqual((options.x(), options.y()), beside)
         window.hide()

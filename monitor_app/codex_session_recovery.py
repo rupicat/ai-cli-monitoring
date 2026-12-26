@@ -17,6 +17,7 @@ from monitor_app.codex_session_store import (
     codex_prompt_preview, prune_codex_sessions,
     read_codex_data, record_model_effort, record_text, record_timestamp, retain_codex_session,
 )
+from monitor_app.provider_limits import codex_limit_reason
 from monitor_app.session_reply import make_reply_preview, make_start_preview
 from monitor_app.session_state import WORKING_STALE_SECONDS
 from monitor_app.status_store import save_status_data, status_file_lock
@@ -87,11 +88,32 @@ def turn_event(record: dict) -> tuple[str, str, float] | None:
     kind = payload.get("type")
     if not turn or kind not in ("task_started", "task_complete", "turn_aborted"):
         return None
+    timestamp = _event_time(record)
+    return (turn, kind, timestamp) if timestamp is not None else None
+
+
+def _event_time(record: dict) -> float | None:
     try:
-        timestamp = datetime.fromisoformat(record_text(record.get("timestamp")).replace("Z", "+00:00")).timestamp()
+        return datetime.fromisoformat(record_text(record.get("timestamp")).replace("Z", "+00:00")).timestamp()
     except (ValueError, OverflowError, OSError):
         return None
-    return turn, kind, timestamp
+
+
+def _terminal_error(record: dict) -> tuple[str, str, float] | None:
+    payload = record["payload"]
+    if record.get("type") != "event_msg" or payload.get("will_retry") or payload.get("willRetry"):
+        return None
+    if payload.get("type") == "error":
+        detail = payload.get("error", payload)
+    elif payload.get("type") == "task_complete":
+        detail = payload.get("error")
+    else:
+        return None
+    timestamp = _event_time(record)
+    if timestamp is None or not detail:
+        return None
+    info = detail.get("codex_error_info", detail.get("codexErrorInfo")) if isinstance(detail, dict) else None
+    return record_text(payload.get("turn_id")), codex_limit_reason(info), timestamp
 
 
 def latest_turn_event(transcript: str) -> tuple[str, str, float] | None:
@@ -105,6 +127,9 @@ def _transcript_update(entry: dict[str, Any], transcript: str) -> dict[str, Any]
     reply_preview = ""
     first_commentary = ""
     found_start = False
+    failure = None
+    failure_at_end = False
+    final_reply_seen = False
     for record in transcript_records(transcript, include_details=True):
         payload = record["payload"]
         if lifecycle := turn_event(record):
@@ -114,11 +139,23 @@ def _transcript_update(entry: dict[str, Any], transcript: str) -> dict[str, Any]
                     first_commentary = ""  # Ignore messages outside this completed or interrupted turn.
                 if lifecycle[1] == "task_complete":
                     reply_preview = make_reply_preview(payload.get("last_agent_message"))
+                    if terminal := _terminal_error(record):
+                        failure, failure_at_end = terminal, True
+                    elif reply_preview:
+                        failure, final_reply_seen = None, True
             if lifecycle[0] != event[0]:
                 break
             if lifecycle[1] == "task_started":
                 found_start = True
                 break
+        elif record.get("type") == "event_msg" and payload.get("type") == "error":
+            if failure is None and not final_reply_seen:
+                failure = _terminal_error(record)
+        elif record.get("type") == "event_msg" and payload.get("type") == "agent_message":
+            if payload.get("phase") == "final_answer":
+                final_reply_seen = True
+            elif preview := _commentary_preview(record):
+                first_commentary = preview
         elif preview := _commentary_preview(record):
             first_commentary = preview  # Records arrive newest first.
         elif record.get("type") == "turn_context" and context is None:
@@ -133,14 +170,29 @@ def _transcript_update(entry: dict[str, Any], transcript: str) -> dict[str, Any]
     if event is None:
         return {}
     turn, kind, timestamp = event
-    new_turn = turn != entry.get("turn_id") and timestamp > record_timestamp(entry.get("updated_at"))
+    failed = False
+    idle_reason = ""
+    if failure and (kind != "turn_aborted" or failure[1]):
+        failure_turn, reason, failure_at = failure
+        same_turn = (failure_turn == turn if failure_turn else
+                     failure_at >= timestamp if kind == "task_started" else found_start and failure_at <= timestamp)
+        if failure_at_end or same_turn:
+            failed, idle_reason = True, reason
+            timestamp = max(timestamp, failure_at)
+    previous_at = record_timestamp(entry.get("updated_at"))
+    same_turn = turn == entry.get("turn_id")
+    new_turn = not same_turn and timestamp > previous_at
     active = entry.get("state") in ("working", "waiting")
-    state = {"task_started": "working", "task_complete": "done", "turn_aborted": "idle"}[kind]
+    state = "idle" if failed else {"task_started": "working", "task_complete": "done", "turn_aborted": "idle"}[kind]
     changes: dict[str, Any] = {}
-    if new_turn or (turn == entry.get("turn_id") and active and state != "working"
-                    and timestamp >= record_timestamp(entry.get("updated_at"))):
+    if new_turn or (same_turn and active and state != "working" and timestamp >= previous_at):
         changes.update(state=state, turn_id=turn, updated_at=timestamp, unread_done=state == "done",
-                       interrupted=kind == "turn_aborted", pending_requests=[])
+                       interrupted=not failed and kind == "turn_aborted", pending_requests=[],
+                       idle_reason=idle_reason, turn_failed=failed)
+    elif same_turn and failed and entry.get("state") in ("idle", "done") and not entry.get("interrupted"):
+        changes.update(state="idle", unread_done=False, idle_reason=idle_reason, turn_failed=True)
+    if failed and "state" in changes:
+        changes.update(reply_preview="", start_preview="")
     if new_turn:
         changes.update(prompt="", start_preview="", reply_preview="", reasoning_effort="", reasoning_effort_model="",
                        exec_reasoning_effort="",
@@ -162,6 +214,14 @@ def _transcript_update(entry: dict[str, Any], transcript: str) -> dict[str, Any]
         if recover_details or missing_effort:
             changes.update(model=model, reasoning_effort=effort, reasoning_effort_model=model if effort else "")
     return {key: value for key, value in changes.items() if entry.get(key) != value}
+
+
+def latest_codex_failure(transcript: str, turn_id: str) -> str | None:
+    """Read the failure of the terminal hook's turn, if the rollout confirms one."""
+    activity = _transcript_update({}, transcript)
+    if activity.get("turn_failed") and turn_id and activity.get("turn_id") == turn_id:
+        return activity.get("idle_reason", "")
+    return None
 
 
 def _file_stamp(info: os.stat_result) -> tuple[int, int, int, int]:
@@ -191,7 +251,7 @@ def _new_transcript_details(path: str, previous: tuple, current: tuple, *, need_
             return True
         if b'"turn_context"' in prefix or (b'"response_item"' in prefix and b'"user"' in prefix):
             return True
-        if b'"event_msg"' in prefix and any(kind in line for kind in (b'"task_started"', b'"task_complete"', b'"turn_aborted"')):
+        if b'"event_msg"' in prefix and any(kind in line for kind in (b'"task_started"', b'"task_complete"', b'"turn_aborted"', b'"error"')):
             return True
     return False
 
@@ -210,6 +270,41 @@ def _matches_session(transcript: str, session_id: str) -> bool:
         return False
     meta = header.get("payload") if isinstance(header, dict) and header.get("type") == "session_meta" else None
     return isinstance(meta, dict) and meta.get("id") == session_id
+
+
+def resumable_codex_rollout(codex_home: Path, session_id: str) -> str:
+    """Find the indexed rollout for an unarchived interactive conversation."""
+    database = _state_database(codex_home)
+    if database is None:
+        return ""
+    query = """
+        SELECT t.rollout_path FROM threads t
+        WHERE t.id = ? AND t.archived = 0 AND t.attached_thread_parent_id IS NULL
+          AND t.source IN ('vscode', 'app-server')
+          AND t.thread_source = 'user'
+          AND NOT EXISTS (SELECT 1 FROM thread_spawn_edges e WHERE e.child_thread_id = t.id)
+    """
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=.025)) as connection:
+        row = connection.execute(query, (session_id,)).fetchone()
+    if not row or not row[0]:
+        return ""
+    transcript = Path(row[0]).resolve()
+    if transcript.is_relative_to(codex_home.resolve() / "sessions") and _matches_session(str(transcript), session_id):
+        return str(transcript)
+    return ""
+
+
+def is_latest_quota_failure(transcript: str, turn_id: str) -> bool:
+    """Require the quota failure to remain the latest turn with no later user input."""
+    for record in transcript_records(transcript, include_details=True):
+        payload = record["payload"]
+        if (record["type"] == "event_msg" and payload.get("type") == "user_message"
+                or record["type"] == "response_item" and payload.get("role") == "user"
+                or record["type"] == "turn_context" and payload.get("turn_id") not in (None, "", turn_id)):
+            return False
+        if event := turn_event(record):
+            return event[:2] == (turn_id, "task_complete") and latest_codex_failure(transcript, turn_id) == "quota_exhausted"
+    return False
 
 
 def discover(home: Path, since: float, known: dict[str, dict], *,
@@ -333,6 +428,7 @@ class CodexSubagentTracker:
             entries[sid] = {
                 "subagent_parent": parent, "name": name, "cwd": cwd, "state": state, "turn_id": record_text(activity.get("turn_id")),
                 "interrupted": interrupted,
+                "idle_reason": record_text(activity.get("idle_reason")),
                 "model": actual_model,
                 "reasoning_effort": actual_effort, "reasoning_effort_model": actual_model,
                 "started_at": record_timestamp(created), "updated_at": updated_at,

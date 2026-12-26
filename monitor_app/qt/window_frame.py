@@ -15,6 +15,7 @@ from monitor_app.window_geometry import (
     fit_height,
     initial_geometry,
     nearest_work_area,
+    popup_position,
     visible_x,
 )
 
@@ -115,6 +116,7 @@ class WindowFrame(QWidget):
         if sys.platform == "darwin":
             # Leaves the pixels outside the stylesheet's round corners clear.
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self._regular_position: QPoint | None = None
         self._automatic_height = demo or prefs.uses_automatic_height
         self.requested_height = None if self._automatic_height else prefs.window_height or MIN_WINDOW_HEIGHT
         self._drag_origin: tuple[QPoint, QPoint] | None = None  # mouse and window position at the press
@@ -170,12 +172,32 @@ class WindowFrame(QWidget):
         """The frame position and size requested by the app, before OS DPI adjustments."""
         return self.x(), self.y(), *self._layout_size
 
+    def set_compact_layout(self, prefs: Preferences, *, anchor: tuple[int, int, int, int] | None = None) -> None:
+        """Fit the integrated frame on the source window's display and keep its regular placement."""
+        if prefs.compact_mode == (self._regular_position is not None):
+            return
+        if prefs.compact_mode:
+            self._regular_position = self.pos()
+            width = MIN_WINDOW_WIDTH
+            x, y, anchor_width, _ = anchor or self.layout_geometry()
+            area = nearest_work_area(x + anchor_width / 2, y + 15, work_areas())
+            x, y = popup_position((x, y), (width, INITIAL_WINDOW_HEIGHT), area)
+        else:
+            position = self._regular_position
+            self._regular_position = None
+            width = prefs.window_width
+            x, y = position.x(), position.y()
+        self._apply_geometry(x, y, width, self.layout_geometry()[3])
+        self.set_automatic_height(prefs.compact_mode or prefs.uses_automatic_height, prefs.window_height)
+
     def set_automatic_height(self, automatic: bool, height: int | None) -> None:
         self._resize_origin = None
         self._automatic_height = automatic
         self.requested_height = None if automatic else height or max(MIN_WINDOW_HEIGHT, self.height())
         for grip in self._grips.values():
             grip.set_automatic_height(automatic)
+            if self._regular_position is not None:
+                grip.hide()
         self.fit_height()
 
     def add_header(self, widget: QWidget) -> None:

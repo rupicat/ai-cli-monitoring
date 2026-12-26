@@ -92,6 +92,49 @@ class ClaudeTurnPreviewTests(unittest.TestCase):
             self.hook("Stop", 111, "second", last_assistant_message="Done.")
             self.assertEqual((self.row(112).state, self.row(112).reply_preview), ("done", "Done."))
 
+    def test_tagged_limit_failure_is_idle_until_the_next_request_and_never_a_reply(self):
+        self.hook("UserPromptSubmit", 100, "first", prompt="First request")
+        self.user(101, "first", "First request")
+        self.assistant(104, "You've hit your weekly limit", reason="end_turn",
+                       isApiErrorMessage=True, error="rate_limit")
+        row = self.row(105)
+        self.assertEqual((row.state, row.idle_reason, row.reply_preview), ("idle", "quota_exhausted", ""))
+        self.append("api-request", 106, {"content": ""})
+        self.assertEqual((self.row(107).state, self.row(107).idle_reason), ("working", ""))
+        self.assistant(108, "Rate limited. Please try again later.", reason="stop_sequence",
+                       isApiErrorMessage=True, error="rate_limit")
+        self.assertEqual(self.row(109).idle_reason, "rate_limited")
+        self.append("user", 109.5, {"content": "A newer desktop request"}, rowSource="recorded", promptId="desktop")
+        self.assertEqual(self.row(110).idle_reason, "")
+        self.user(110, "next", "New request")
+        self.assertEqual((self.row(111).state, self.row(111).idle_reason), ("working", ""))
+
+    def test_retry_after_a_recorded_stop_failure_can_resume_and_complete_the_same_prompt(self):
+        self.hook("UserPromptSubmit", 100, "first", prompt="Start")
+        self.user(101, "first", "Start")
+        self.hook("StopFailure", 103, "first", error="rate_limit", error_details="429")
+        self.assertEqual(self.row(104).idle_reason, "rate_limited")
+        self.append("api-request", 105, {"content": ""})
+        self.assertEqual((self.row(106).state, self.row(106).idle_reason), ("working", ""))
+        self.assistant(107, "Finished.", reason="end_turn")
+        self.hook("Stop", 108, "first", last_assistant_message="Finished.")
+        row = self.row(109)
+        self.assertEqual((row.state, row.idle_reason, row.reply_preview), ("done", "", "Finished."))
+
+    def test_older_cli_idle_does_not_hide_a_new_turn_recovered_from_the_transcript(self):
+        self.hook("UserPromptSubmit", 100, "first", prompt="Old request")
+        self.user(101, "first", "Old request")
+        self.user(110, "second", "Recovered request")
+        self.assistant(111, "Progress on the new request.")
+        runtime = self.path.with_name("sessions")
+        runtime.mkdir()
+        entry = {"sessionId": "session", "status": "idle", "statusUpdatedAt": 105000}
+        (runtime / "1.json").write_text(json.dumps(entry), encoding="utf-8")
+        status = read_claude_status(self.path, now=113, live_sessions_dir=runtime)
+        row, = (item for item in status.items if item.session_id)
+        self.assertEqual((row.state, row.prompt, status.working_count),
+                         ("working", "Recovered request", 1))
+
     def test_a_missed_submit_does_not_leave_the_previous_completion_on_screen(self):
         self.previous_completion()
         self.user(110, "second", "Recovered request")

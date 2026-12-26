@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 from monitor_app.antigravity_reply import TRANSCRIPT_TAIL_BYTES
+from monitor_app.app_storage import file_stamp
+from monitor_app.provider_limits import antigravity_limit_reason
 from monitor_app.session_reply import make_reply_preview, make_start_preview
 from monitor_app.session_state import clean_prompt, number_or_default
 
@@ -33,20 +35,23 @@ def _timestamp(value: str | None) -> float:
         return 0.0
 
 
-def _workspace(value: str) -> str:
+def _local_workspaces(value: str):
     try:
         uris = json.loads(value)
         for uri in uris if isinstance(uris, list) else ():
             if isinstance(uri, str) and uri.startswith("file://"):
                 parsed = urlsplit(uri)
                 prefix = f"//{parsed.netloc}" if parsed.netloc not in ("", "localhost") else ""
-                return url2pathname(prefix + parsed.path)
-    except (ValueError, OSError, RecursionError):
-        pass
-    return ""
+                yield url2pathname(prefix + parsed.path)
+    except (ValueError, OSError, RecursionError, TypeError):
+        return
 
 
-def _latest_turn(path: Path, *, child: bool) -> tuple[dict, dict, str, int, bool]:
+def _workspace(value: str) -> str:
+    return next(_local_workspaces(value), "")
+
+
+def _latest_turn(path: Path, *, child: bool) -> tuple[dict, dict, str, int, bool, dict]:
     """Read only complete records in the latest user turn, with no cross-turn preview."""
     try:
         with path.open("rb") as stream:
@@ -54,28 +59,33 @@ def _latest_turn(path: Path, *, child: bool) -> tuple[dict, dict, str, int, bool
             stream.seek(start)
             tail = stream.read(TRANSCRIPT_TAIL_BYTES)
     except FileNotFoundError:
-        return {}, {}, "", -1, False
+        return {}, {}, "", -1, False, {}
     lines = tail.split(b"\n")
-    final, progress, last_step = {}, "", -1
+    final, failure, progress, last_step = {}, {}, "", -1
     complete = not lines[-1]
     final_allowed = complete
     canceled = False
+    turn_model = ""
     for line in reversed(lines[int(start > 0):-1]):
         if not line.strip():
             continue
         try:
             step = json.loads(line)
         except (ValueError, RecursionError):
-            return {}, {}, "", -1, False
+            return {}, {}, "", -1, False, {}
         index = step.get("step_index") if isinstance(step, dict) else None
         if type(index) is not int:
-            return {}, {}, "", -1, False
+            return {}, {}, "", -1, False, {}
         if last_step == -1:
             last_step = index
         kind, status = step.get("type"), step.get("status")
         if kind == "USER_INPUT" or (child and index == 0 and kind == "SYSTEM_MESSAGE"):
-            return step, final, progress, last_step if complete else -1, canceled and not final
+            if failure and turn_model and not failure.get("model"):
+                failure = dict(failure, model=turn_model)
+            return step, final, progress, last_step if complete else -1, canceled and not final, failure
         if kind == "PLANNER_RESPONSE":
+            if not turn_model and step.get("source") == "MODEL":
+                turn_model = step.get("model") or ""
             if step.get("source") == "MODEL" and status == "DONE":
                 preview = make_start_preview(step.get("content"))
                 progress = preview or progress
@@ -83,6 +93,8 @@ def _latest_turn(path: Path, *, child: bool) -> tuple[dict, dict, str, int, bool
                     final = step
             final_allowed = False
         elif kind == "ERROR_MESSAGE" or status == "ERROR" or status in _CANCELED:
+            if final_allowed and kind == "ERROR_MESSAGE":
+                failure = step
             final_allowed = False
         if status in _CANCELED:
             canceled = True
@@ -98,19 +110,20 @@ def _latest_turn(path: Path, *, child: bool) -> tuple[dict, dict, str, int, bool
                 step = {}
         if isinstance(step, dict) and step.get("step_index") == 0 and step.get("type") == "SYSTEM_MESSAGE":
             first = step
-    return first, final, progress, last_step if complete else -1, canceled and not final
+    return first, final, progress, last_step if complete else -1, canceled and not final, failure
 
 
 def _entry(root: Path, row: tuple, old: dict, since: float, pending: set[Path] | None, *, source: str) -> dict:
     sid, title, parent, uris, status, busy, modified, input_time, indexed_step, count, killed = row
     updated_at = _timestamp(modified)
     old_updated = number_or_default(old.get("updated_at"))
-    if updated_at < since or updated_at <= old_updated:
+    missing_reason = old.get("state") == "idle" and old.get("termination_reason") == "ERROR" and not old.get("idle_reason")
+    if updated_at < since or (updated_at <= old_updated and not missing_reason):
         return {}
     if old.get("summary_source", source) != source:
         return {}
     path = root / "brain" / sid / ".system_generated" / "logs" / "transcript.jsonl"
-    user, final, progress, last_step, canceled = _latest_turn(path, child=bool(parent))
+    user, final, progress, last_step, canceled, failure = _latest_turn(path, child=bool(parent))
     if pending is not None and not killed and updated_at >= time.time() - 60 and (last_step < 0 or last_step + 1 < count):
         pending.add(path)
     user_step = user.get("step_index", -1)
@@ -135,8 +148,16 @@ def _entry(root: Path, row: tuple, old: dict, since: float, pending: set[Path] |
         user_step > previous_step if type(previous_step) is int and user_step >= 0
         else user_at > old_updated
     )
+    idle_reason = ""
+    failure_model = ""
+    if not busy and status == _IDLE and not killed and not canceled and failure and failure["step_index"] > user_step:
+        failure_at = _timestamp(failure.get("created_at"))
+        if user_at - 1 < failure_at <= updated_at:
+            idle_reason = antigravity_limit_reason(failure.get("error"), failure.get("content")) or ""
+            failure_model = str(failure.get("model") or "")
     if old and not new_turn and old.get("state") in ("done", "idle"):
-        return {}
+        if not (idle_reason and missing_reason):
+            return {}
     if old and not new_turn and type(old.get("reply_step_floor")) is int:
         if final.get("step_index", -1) < old["reply_step_floor"]:
             final = {}
@@ -164,15 +185,65 @@ def _entry(root: Path, row: tuple, old: dict, since: float, pending: set[Path] |
         "parent_id": parent or old.get("parent_id", ""),
         "prompt": (clean_prompt({"prompt": user.get("content")}) if user.get("source") == "USER_EXPLICIT" else "")
         or (old.get("prompt", "") if not new_turn else ""),
-        "model": str(final.get("model") or (old.get("model", "") if not new_turn else ""))[:32],
+        "model": str(final.get("model") or failure_model or (old.get("model", "") if not new_turn else ""))[:32],
         "start_preview": (old.get("start_preview", "") if not new_turn else "") or progress,
         "reply_preview": reply if state == "done" else "",
     }
+    if idle_reason and state == "idle":
+        entry["idle_reason"] = idle_reason
+        entry["termination_reason"] = "ERROR"
     if user_step >= 0:
         entry.update(turn_input_step=user_step, start_step_floor=user_step + 1)
         if state == "working":
             entry["reply_step_floor"] = user_step + 1
     return entry
+
+
+
+def antigravity_quota_pause(root: Path, session_id: str, user_step: int,
+                           workspace: str, hook_model: str) -> tuple[Path, str] | None:
+    """Verify the latest explicit Gemini turn stopped by quota in the local CLI index."""
+    database = root / "conversation_summaries.db"
+    if not database.is_file():
+        return None
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=.05)) as connection:
+        row = connection.execute("""
+            SELECT workspace_uris, last_user_input_step_index, last_user_input_time, step_count
+            FROM conversation_summaries
+            WHERE conversation_id = ? AND status = ? AND not_fully_idle = 0 AND killed = 0
+              AND coalesce(parent_conversation_id, '') = ''
+              AND coalesce(source, '') IN ('', 'CORTEX_TRAJECTORY_SOURCE_CLI')
+              AND coalesce(agent_name, '') = ''
+        """, (session_id, _IDLE)).fetchone()
+    if not row or not workspace or row[1] not in (-1, user_step):
+        return None
+    work = Path(workspace)
+    if not work.is_absolute() or not work.is_dir():
+        return None
+    work = work.resolve()
+    roots = {Path(path).resolve() for path in _local_workspaces(row[0])}
+    if roots != {work}:
+        return None
+    path = root / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl"
+    if not path.resolve().is_relative_to(root.resolve() / "brain"):
+        return None
+    before = file_stamp(path)
+    user, final, _, last_step, canceled, failure = _latest_turn(path, child=False)
+    if before == (0, 0) or before != file_stamp(path):
+        return None
+    if (not failure or final or canceled or last_step + 1 != row[3]
+            or user.get("source") != "USER_EXPLICIT" or user.get("step_index") != user_step
+            or failure.get("step_index") != last_step):
+        return None
+    input_at = _timestamp(user.get("created_at"))
+    if not input_at or abs(_timestamp(row[2]) - input_at) >= 1:
+        return None
+    if antigravity_limit_reason(failure.get("error"), failure.get("content")) != "quota_exhausted":
+        return None
+    model = failure.get("model") or hook_model
+    if not isinstance(model, str) or not re.fullmatch(r"gemini-[a-z0-9][a-z0-9.-]{0,62}", model):
+        return None
+    return work, model
 
 
 def discover(

@@ -41,6 +41,66 @@ class CodexHookTests(unittest.TestCase):
         items = cs.summarize_codex_status(self.data(), now=at, pinned=pinned).items
         return items if include_folders else tuple(row for row in items if row.session_id)
 
+    def test_terminal_rollout_limits_are_idle_and_never_count_as_completions(self):
+        now = time.time() - 10
+
+        def event(at, **payload):
+            return {"type": "event_msg", "timestamp": datetime.fromtimestamp(at, timezone.utc).isoformat(),
+                    "payload": payload}
+
+        cases = (
+            ("usage_limit_exceeded", "quota_exhausted"),
+            ("rateLimitExceeded", "rate_limited"),
+            ({"httpConnectionFailed": {"httpStatusCode": 429}}, ""),
+        )
+        for index, (code, expected) in enumerate(cases):
+            with self.subTest(code=code):
+                sid = f"limited-{index}"
+                transcript = self.path.parent / f"{sid}.jsonl"
+                records = [
+                    event(now, type="task_started", turn_id="turn-1"),
+                    event(now + 1, type="task_complete", turn_id="turn-1",
+                          error={"message": "Failure", "codex_error_info": code}),
+                ]
+                transcript.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+                self.event("UserPromptSubmit", sid=sid, at=now, transcript_path=str(transcript))
+                if index == 0:
+                    self.event("Stop", sid=sid, at=now + 2, transcript_path=str(transcript))
+                else:
+                    CodexSessionTracker(self.path.parent).reconcile(self.path, self.data())
+                status = self.data()
+                self.assertFalse(cs.new_completion_ids(status, {"sessions": {}}, 0))
+                self.assertEqual(status["sessions"][sid]["state"], "idle")
+                row, = (row for row in self.rows(at=now + 3, pinned=(sid,)) if row.session_id == sid)
+                self.assertEqual(row.idle_reason, expected)
+                self.event("UserPromptSubmit", sid=sid, at=now + 3, turn="turn-1")
+                self.event("PermissionRequest", sid=sid, at=now + 3, turn="turn-1")
+                self.assertEqual(self.data()["sessions"][sid]["state"], "idle")
+                self.event("UserPromptSubmit", sid=sid, at=now + 4, turn="next")
+                row, = (row for row in self.rows(at=now + 5, pinned=()) if row.session_id == sid)
+                self.assertEqual((row.state, row.idle_reason), ("working", ""))
+
+    def test_retry_events_do_not_hide_an_active_codex_turn(self):
+        now = time.time() - 10
+        transcript = self.path.parent / "retry.jsonl"
+
+        def append(at, **payload):
+            row = {"type": "event_msg", "timestamp": datetime.fromtimestamp(at, timezone.utc).isoformat(),
+                   "payload": payload}
+            with transcript.open("a", encoding="utf-8") as stream:
+                print(json.dumps(row), file=stream)
+
+        append(now, type="task_started", turn_id="turn-1")
+        self.event("UserPromptSubmit", at=now, transcript_path=str(transcript))
+        tracker = CodexSessionTracker(self.path.parent)
+        tracker.reconcile(self.path, self.data())
+        append(now + 1, type="error", turn_id="turn-1", will_retry=True, codex_error_info="rate_limit_exceeded")
+        self.assertIsNone(tracker.reconcile(self.path, self.data()))
+        self.assertEqual(self.rows(at=now + 2)[0].state, "working")
+        append(now + 2, type="error", turn_id="turn-1", codex_error_info="rate_limit_exceeded")
+        tracker.reconcile(self.path, self.data())
+        self.assertEqual(self.rows(at=now + 3)[0].idle_reason, "rate_limited")
+
     def test_sidebar_approval_before_thread_metadata_and_after_dismissal(self):
         now = time.time()
         self.event("UserPromptSubmit", at=now)

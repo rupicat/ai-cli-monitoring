@@ -47,6 +47,34 @@ def activity_text(state: str, updated_at: float, waiting_label: str, language: s
     return text(language, "session.active_age" if age else "session.active_now", age=age)
 
 
+def idle_reason_text(reason: str, language: str) -> str:
+    if reason in ("quota_exhausted", "rate_limited", "resume_check"):
+        return text(language, f"session.{reason}")
+    return ""
+
+
+def compact_session_badge(items: tuple[SessionRow, ...], colors: dict[str, str],
+                          language: str) -> tuple[str, str, str]:
+    """Summarize visible session states without reading any session titles."""
+    groups = {state: set() for state in ("waiting", "working", "done", "error")}
+    for row in items:
+        state = "waiting" if row.state == "approval_required" else row.state
+        if row.session_id and not row.is_internal and state in groups:
+            groups[state].add(row.session_id)
+    active = [(state, len(ids)) for state, ids in groups.items() if ids]
+    labels = [text(language, f"session.compact_{state}", count=count) for state, count in active]
+    lines = [" · ".join(labels)] if labels else []
+    for reason in ("resume_check", "quota_exhausted", "rate_limited"):
+        ids = {row.session_id for row in items
+               if row.session_id and not row.is_internal and row.state == "idle" and row.idle_reason == reason}
+        if ids:
+            label = idle_reason_text(reason, language)
+            lines.append(f"{label} ({len(ids)})" if len(ids) > 1 else label)
+    if not lines:
+        return "idle", text(language, "session.idle"), colors["muted"]
+    return active[0][0] if active else "idle", "\n".join(lines), colors["text"] if active else colors["muted"]
+
+
 def attention_rows(items: tuple[SessionRow, ...]) -> tuple[SessionRow, ...]:
     return tuple(item for item in items if item.state in ("waiting", "approval_required"))
 

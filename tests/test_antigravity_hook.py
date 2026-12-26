@@ -40,6 +40,7 @@ class AntigravityHookTests(unittest.TestCase):
                     "hookEventName": "Stop",
                     "workspacePaths": ["C:/work/SampleProject"],
                     "terminationReason": "ERROR",
+                    "error": "Upstream service unavailable",
                     "lastUserInput": "테스트 작업 시작",
                 },
                 path=status_file,
@@ -51,6 +52,43 @@ class AntigravityHookTests(unittest.TestCase):
             self.assertEqual(status.latest_title, "SampleProject")
             self.assertTrue(status.latest_error)
             self.assertEqual(status.last_completed_at, 1010.0)
+
+    def test_stop_limit_reason_is_idle_only_when_the_invocation_has_ended(self):
+        from monitor_app.session_display import compact_session_badge
+
+        with TemporaryDirectory() as tmp:
+            status_file = Path(tmp) / "status.json"
+            cases = (
+                ("You've hit your weekly quota", "quota_exhausted"),
+                ("Too Many Requests (429)", "rate_limited"),
+                ("RESOURCE_EXHAUSTED (code 429)", ""),
+            )
+            for side, (error, expected) in enumerate(cases):
+                with self.subTest(error=error):
+                    base = {"conversationId": f"conv-{side}", "cwd": tmp, "lastUserInput": "Work"}
+                    hook = antigravity_hook.record_hook_event
+                    read = antigravity_hook.read_antigravity_status
+                    hook({**base, "hookEventName": "PreInvocation"}, path=status_file, now=1000)
+                    hook({**base, "hookEventName": "Stop", "terminationReason": "ERROR",
+                          "error": error, "fullyIdle": False}, path=status_file, now=1001)
+                    self.assertEqual(read(status_file, now=1001).working_count, 1)
+                    hook({**base, "hookEventName": "Stop", "terminationReason": "ERROR",
+                          "error": error, "fullyIdle": True}, path=status_file, now=1002)
+                    status = read(status_file, now=1003)
+                    self.assertEqual((status.working_count, status.waiting_count, status.unread_done_count), (0, 0, 0))
+                    rows = [row for row in status.items if row.session_id == base["conversationId"]]
+                    self.assertEqual([(row.state, row.idle_reason) for row in rows],
+                                     [("idle", expected)] if expected else [])
+                    if not expected:
+                        self.assertEqual(compact_session_badge(status.items, {"muted": "#888888"}, "en")[1], "Idle")
+                    hook({**base, "hookEventName": "Stop", "terminationReason": "NO_TOOL_CALL",
+                          "fullyIdle": True}, path=status_file, now=1003)
+                    self.assertEqual(read(status_file, now=1003).unread_done_count, 0)
+                    hook({**base, "hookEventName": "PreInvocation"}, path=status_file, now=1004)
+                    row, = (item for item in read(status_file, now=1004).items if item.session_id == base["conversationId"])
+                    self.assertEqual((row.state, row.idle_reason), ("working", ""))
+                    hook({**base, "hookEventName": "Stop", "terminationReason": "USER_CANCELED",
+                          "error": error, "fullyIdle": True}, path=status_file, now=1005)
 
     def test_keeps_first_public_progress_and_resets_when_an_identical_prompt_starts_again(self):
         with TemporaryDirectory() as tmp:
@@ -207,6 +245,24 @@ class AntigravityHookTests(unittest.TestCase):
                 )
             retry.assert_called_once()
             self.assertEqual(state["sessions"]["flush"]["reply_preview"], "The finalized answer.")
+
+    def test_late_limit_stop_cannot_end_a_new_invocation_with_the_same_text(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            transcript = root / "transcript.jsonl"
+            status_file = root / "status.json"
+            steps = [{"type": "USER_INPUT", "source": "USER_EXPLICIT", "step_index": 0},
+                     {"type": "ERROR_MESSAGE", "step_index": 1},
+                     {"type": "USER_INPUT", "source": "USER_EXPLICIT", "step_index": 2}]
+            transcript.write_text("".join(json.dumps(step) + "\n" for step in steps), encoding="utf-8")
+            base = {"conversationId": "conv", "cwd": tmp, "lastUserInput": "Same input",
+                    "transcriptPath": str(transcript)}
+            hook = antigravity_hook.record_hook_event
+            hook({**base, "hookEventName": "PreInvocation", "initialNumSteps": 3}, path=status_file, now=1000)
+            result = hook({**base, "hookEventName": "Stop", "terminationReason": "ERROR", "fullyIdle": True,
+                           "error": "You've hit your weekly limit"}, path=status_file, now=1001)
+            self.assertEqual(result["sessions"]["conv"]["state"], "working")
+            self.assertNotIn("idle_reason", result["sessions"]["conv"])
 
     def test_reply_retry_leaves_a_new_invocation_working(self):
         with TemporaryDirectory() as tmp:

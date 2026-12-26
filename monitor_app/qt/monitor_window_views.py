@@ -54,8 +54,10 @@ class MonitorWindowViews(QObject):
     def visible(self) -> bool:
         return any(frame.isVisible() for frame in self.active_frames())
 
-    def select_mode(self, prefs: Preferences) -> None:
-        split = prefs.window_mode == "split"
+    def select_mode(self, prefs: Preferences, *, anchor: WindowFrame | None = None) -> None:
+        compact_anchor = self._compact_anchor(prefs, anchor) if prefs.compact_mode else None
+        self.integrated.set_compact_layout(prefs, anchor=compact_anchor)
+        split = prefs.window_mode == "split" and not prefs.compact_mode
         if split == self._split:
             return
         shown = self.visible()
@@ -83,6 +85,19 @@ class MonitorWindowViews(QObject):
                 self._dock.save_placement()
         if shown:
             self.show()
+
+    def _compact_anchor(self, prefs: Preferences, anchor: WindowFrame | None) -> Rect | None:
+        if self._split:
+            active = self.active_frames()
+            if anchor in active:
+                return anchor.layout_geometry()
+            if visible := next((frame for frame in active if frame.isVisible()), None):
+                return visible.layout_geometry()
+        if prefs.window_mode == "split" and not self.integrated.isVisible():
+            enabled = self._enabled_services(prefs) or {SERVICE_IDS[0]}
+            return next((prefs.split_window_rectangles[service] for service in SERVICE_IDS
+                         if service in enabled and service in prefs.split_window_rectangles), None)
+        return None
 
     def update_height_mode(self, prefs: Preferences) -> None:
         for service, frame in self.frames.items():
@@ -212,15 +227,19 @@ class MonitorWindowViews(QObject):
                 note.setVisible(filtering and service not in waiting_services)
         self.fit()
 
-    def _configure_services(self, prefs: Preferences) -> None:
-        shown = self.visible()
-        self._enabled = {
+    @staticmethod
+    def _enabled_services(prefs: Preferences) -> set[str]:
+        return {
             service for service, enabled in (
                 ("claude", prefs.show_claude_usage or prefs.show_claude_sessions),
                 ("antigravity", prefs.show_antigravity_usage or prefs.show_antigravity_sessions),
                 ("codex", prefs.show_gpt_usage or prefs.show_gpt_sessions),
             ) if enabled
         }
+
+    def _configure_services(self, prefs: Preferences) -> None:
+        shown = self.visible()
+        self._enabled = self._enabled_services(prefs)
         if shown:
             for service, frame in self.frames.items():
                 frame.setVisible(service in (self._enabled or {SERVICE_IDS[0]}))

@@ -45,6 +45,15 @@ class ClaudeRecoveryTests(unittest.TestCase):
         entry = load_status_strict(self.target)["sessions"]["child"]
         self.assertEqual((entry["state"], entry["reply_preview"], entry["prompt"]), ("working", "", "Next"))
 
+    def test_quota_failure_without_hooks_is_recovered_as_idle(self):
+        self.append("user", 1, "Start", promptId="new", cwd="project")
+        self.append("assistant", 2, [dict(type="text", text="You've hit your weekly limit")],
+                    "end_turn", isApiErrorMessage=True, error="rate_limit")
+        self.assertEqual(recover("claude", self.target, self.home, self.since), 1)
+        entry = load_status_strict(self.target)["sessions"]["child"]
+        self.assertEqual((entry["state"], entry["idle_reason"], entry["unread_done"], entry["reply_preview"]),
+                         ("idle", "quota_exhausted", False, ""))
+
     def test_interrupt_and_delayed_hook(self):
         self.append("user", 1, "Start", promptId="a")
         self.append("user", 2, "[Request interrupted by user]", rowSource="harness", promptId="a")

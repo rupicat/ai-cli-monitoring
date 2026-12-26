@@ -11,8 +11,11 @@ from typing import TYPE_CHECKING, Any
 
 from monitor_app import claude_status as cs
 from monitor_app import codex_status as gs
+from monitor_app.antigravity_auto_resume import AntigravityAutoResume
 from monitor_app.app_storage import file_stamp
 from monitor_app.background_status_read import BackgroundStatusRead
+from monitor_app.claude_session_metadata import claude_live_sessions_path
+from monitor_app.codex_auto_resume import CodexAutoResume
 from monitor_app.codex_session_recovery import CodexSessionTracker, CodexSubagentTracker
 from monitor_app.codex_session_store import acknowledge_codex_status, read_codex_data
 from monitor_app.antigravity_hook import (
@@ -23,9 +26,11 @@ from monitor_app.antigravity_hook import (
 )
 from monitor_app.monitor_i18n import text
 from monitor_app.monitor_preferences import Preferences, update_preferences
+from monitor_app.monitor_usage import Quota
 from monitor_app.session_tree import SessionRow
 
 if TYPE_CHECKING:
+    from monitor_app.antigravity_usage import AntigravityQuota
     from monitor_app.codex_approval import CodexApprovalWatch
     from monitor_app.qt.tray import MonitorTray
 
@@ -91,6 +96,8 @@ class MonitorSessionUpdates:
         self._tray = tray
         self._background = background
         self._gpt_path = gpt_path
+        self._codex_auto_resume = None if demo else CodexAutoResume(gpt_path, background)
+        self._resume_checks_changed = False
         self._approval_watch = approval_watch
         self._gpt_alerts_since = gpt_alerts_since
         self._get_preferences = get_preferences
@@ -99,6 +106,7 @@ class MonitorSessionUpdates:
         self._approval_inputs: dict[str, tuple] = {}
         self._approval_titles: frozenset[str] = frozenset()
         self._ag_path = antigravity_status_path()
+        self._ag_auto_resume = None if demo else AntigravityAutoResume(self._ag_path, background)
         self._ag_reader = BackgroundStatusRead()
         self._ag_revision = 0
         try:
@@ -112,6 +120,7 @@ class MonitorSessionUpdates:
             self.ag_status = AntigravityStatus()  # 1초 뒤 poll_antigravity가 다시 읽음
         self._last_seen_completed = max(self.ag_status.last_completed_at, gpt_alerts_since)
         self._cl_status_path = cs.claude_status_path()
+        self._cl_live_sessions_dir = claude_live_sessions_path()
         self._cl_reader = BackgroundStatusRead()
         self._cl_revision = 0
         self._focus_acknowledgments: dict[str, float] = {}
@@ -199,6 +208,7 @@ class MonitorSessionUpdates:
                 self.ag_status = acknowledge_antigravity_status(
                     self._ag_path, session_id=row.session_id, through=row.updated_at,
                     pinned=self._get_preferences().ag_pinned_sessions,
+                    resume_checks=self._ag_auto_resume.checks,
                 )
         except OSError:
             logging.warning("ANTIGRAVITY_ACK_READ_RETRY")
@@ -227,7 +237,8 @@ class MonitorSessionUpdates:
 
     def poll_antigravity(self) -> None:
         if not self._demo:
-            stamp = (*file_stamp(self._ag_path), int(time.monotonic() // 30))
+            checks = self._ag_auto_resume.checks
+            stamp = (*file_stamp(self._ag_path), int(time.monotonic() // 30), checks)
             through = self._focus_acknowledgments.get("antigravity")
             reader = read_antigravity_status
             options = {}
@@ -236,7 +247,7 @@ class MonitorSessionUpdates:
                 options = {"session_id": None, "through": through}
             updated = self._ag_reader.poll(
                 self._background, stamp, reader, self._ag_path,
-                revision=self._ag_revision, pinned=self._get_preferences().ag_pinned_sessions, **options,
+                revision=self._ag_revision, pinned=self._get_preferences().ag_pinned_sessions, resume_checks=checks, **options,
             )
             if updated is not None:
                 self._focus_acknowledgments.pop("antigravity", None)
@@ -322,7 +333,8 @@ class MonitorSessionUpdates:
                 options = {"session_id": None, "through": through, "resolve_transcripts": True}
             updated = self._cl_reader.poll(
                 self._background, stamp, reader, self._cl_status_path,
-                revision=self._cl_revision, pinned=self._get_preferences().pinned_sessions, **options,
+                revision=self._cl_revision, pinned=self._get_preferences().pinned_sessions,
+                live_sessions_dir=self._cl_live_sessions_dir, **options,
             )
             if updated is not None:
                 self._focus_acknowledgments.pop("claude", None)
@@ -361,9 +373,33 @@ class MonitorSessionUpdates:
             self.poll_gpt()
         return True
 
+    def observe_codex_quota(self, readings: list[Quota], measured_at: float) -> None:
+        if self._codex_auto_resume is not None:
+            self._resume_checks_changed |= self._codex_auto_resume.poll(
+                readings, measured_at, self._get_preferences().codex_auto_resume_since, (self._gpt_stamp,),
+            )
+
+    def observe_antigravity_quota(self, readings: list[AntigravityQuota], measured_at: float) -> None:
+        since = self._get_preferences().antigravity_auto_resume_since
+        if self._ag_auto_resume is None or (not since and not self._ag_auto_resume.checks):
+            return
+        gemini = [
+            Quota("", item.remaining_percent, int(item.reset_at) if item.reset_at is not None else None,
+                  item.duration_minutes)
+            for item in readings if item.group == "gemini"
+        ]
+        self._ag_auto_resume.poll(gemini, measured_at, since, file_stamp(self._ag_path))
+
+    def close(self) -> None:
+        if self._codex_auto_resume is not None:
+            self._codex_auto_resume.close()
+        if self._ag_auto_resume is not None:
+            self._ag_auto_resume.close()
+
     def poll_gpt(self) -> None:
         age_bucket = int(time.monotonic() // 30)
-        redraw = age_bucket != self._gpt_age_bucket
+        redraw = self._resume_checks_changed or age_bucket != self._gpt_age_bucket
+        self._resume_checks_changed = False
         self._gpt_age_bucket = age_bucket
         if self._approval_watch is not None and self._approval_watch.titles != self._approval_titles:
             self._approval_titles = self._approval_watch.titles
@@ -397,6 +433,7 @@ class MonitorSessionUpdates:
             self.gpt_status = gs.summarize_codex_status(
                 self._gpt_data, pinned=self._get_preferences().gpt_pinned_sessions,
                 approval_titles=self._approval_titles, subagents=self._gpt_children,
+                resume_checks=self._codex_auto_resume.checks if self._codex_auto_resume else frozenset(),
             )
         if not self._demo and self._gpt_pending is None:
             self._gpt_pending = self._background.submit(

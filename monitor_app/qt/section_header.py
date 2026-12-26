@@ -64,12 +64,12 @@ class SectionHeader(QWidget):
         self._row.addWidget(mark)
 
     def show_usage_control(self, *, enabled: bool, collapsed: bool, summary: str,
-                           detail: str, language: str) -> None:
+                           detail: str, language: str, compact: bool = False) -> None:
         wording = text(language, "usage.expand" if collapsed else "usage.collapse")
         self.usage_toggle.setArrowType(Qt.ArrowType.RightArrow if collapsed else Qt.ArrowType.DownArrow)
         self.usage_toggle.setToolTip(wording)
         self.usage_toggle.setAccessibleName(wording)
-        self.usage_toggle.setVisible(enabled)
+        self.usage_toggle.setVisible(enabled and not compact)
         self.usage_summary.setText(summary)
         self.usage_summary.setToolTip(detail)
         show_summary = enabled and collapsed

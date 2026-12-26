@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -42,6 +43,8 @@ THEMES = {
 class Preferences:
     theme: str = "navy"
     refresh_seconds: int = POLL_SECONDS
+    codex_auto_resume_since: float = 0.0
+    antigravity_auto_resume_since: float = 0.0
     opacity: int = 100  # 창 불투명도, 40~100%
     notify_sound: bool = True
     notify_quota_reset: bool = False
@@ -71,6 +74,7 @@ class Preferences:
     window_auto_height: bool | None = None
     stream_deck_status: bool = False
     window_mode: str = "integrated"
+    compact_mode: bool = False
     split_window_rectangles: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)
     split_window_links: tuple[DockLink, ...] = ()
 
@@ -96,6 +100,11 @@ def normalize_preferences(data: Any) -> Preferences:
             return max(low, min(high, int(value)))
         except (TypeError, ValueError, OverflowError):
             return fallback
+    def activation_time(key: str) -> float:
+        value = data.get(key, 0)
+        if type(value) in (int, float) and 0 < value < 253402300800 and math.isfinite(value):
+            return float(value)
+        return 0.0
     notify_sound = data.get("notify_sound")
     window_width = data.get("window_width")
     window_height = data.get("window_height")
@@ -119,6 +128,8 @@ def normalize_preferences(data: Any) -> Preferences:
         show_antigravity_sessions=data.get("show_antigravity_sessions") is not False,
         show_gpt_usage=data.get("show_gpt_usage") is not False,
         show_gpt_sessions=data.get("show_gpt_sessions") is not False,
+        codex_auto_resume_since=activation_time("codex_auto_resume_since"),
+        antigravity_auto_resume_since=activation_time("antigravity_auto_resume_since"),
         refresh_seconds=bounded_int(data.get("refresh_seconds"), POLL_SECONDS, MIN_REFRESH_SECONDS, MAX_REFRESH_SECONDS),
         opacity=bounded_int(data.get("opacity"), 100, MIN_OPACITY, 100),
         notify_sound=notify_sound if isinstance(notify_sound, bool) else True,
@@ -137,6 +148,7 @@ def normalize_preferences(data: Any) -> Preferences:
         window_height=max(MIN_WINDOW_HEIGHT, window_height) if type(window_height) is int else None,
         window_auto_height=window_auto_height if isinstance(window_auto_height, bool) else None,
         window_mode="split" if data.get("window_mode") == "split" else "integrated",
+        compact_mode=data.get("compact_mode") is True,
         split_window_rectangles=_split_rectangles(data.get("split_window_rectangles")),
         split_window_links=normalize_links(data.get("split_window_links")),
         session_paging=session_paging,

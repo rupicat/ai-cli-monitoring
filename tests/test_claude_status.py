@@ -53,6 +53,58 @@ class ClaudeHookTests(unittest.TestCase):
         payload = {"hook_event_name": name, "session_id": "s1", "cwd": "C:/work/SampleProject", **extra}
         cs.record_hook_event(payload, path=target, now=now)
 
+    def test_fresh_cli_idle_state_clears_only_the_matching_working_session(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "claude-status.json"
+            runtime = Path(tmp) / "sessions"
+            runtime.mkdir()
+            self.event(target, "UserPromptSubmit", 100, session_id="idle")
+            self.event(target, "UserPromptSubmit", 120, session_id="resumed")
+            self.event(target, "UserPromptSubmit", 100, session_id="active")
+            self.event(target, "UserPromptSubmit", 100, session_id="waiting")
+            self.event(target, "Notification", 101, session_id="waiting", notification_type="permission_prompt")
+            samples = (
+                ("idle", "idle", 101),
+                ("resumed", "idle", 110),
+                ("active", "working", 110),
+                ("active", "idle", 105),
+                ("waiting", "idle", 102),
+            )
+            for number, (session_id, state, when) in enumerate(samples):
+                data = {"sessionId": session_id, "status": state, "statusUpdatedAt": when * 1000}
+                (runtime / f"{number}.json").write_text(json.dumps(data), encoding="utf-8")
+            kwargs = {"now": 121, "live_sessions_dir": runtime, "pinned": ("idle",)}
+            for status in (
+                cs.read_claude_status(target, **kwargs),
+                cs.acknowledge_claude_status(target, session_id=None, through=119, **kwargs),
+            ):
+                rows = {row.session_id: row.state for row in status.items if row.session_id}
+                self.assertEqual(rows, {"idle": "idle", "resumed": "working",
+                                        "active": "working", "waiting": "waiting"})
+                self.assertEqual((status.working_count, status.unread_done_count), (2, 0))
+
+    def test_stop_failure_records_only_confirmed_limit_reasons_and_clears_on_next_prompt(self):
+        cases = (
+            ("rate_limit", "You've hit your weekly limit", "quota_exhausted"),
+            ("rate_limit", "429 Too Many Requests", "rate_limited"),
+            ("server_error", "Quota error from an unrelated message", ""),
+        )
+        with TemporaryDirectory() as tmp:
+            for index, (error, details, expected) in enumerate(cases):
+                with self.subTest(error=error, details=details):
+                    target = Path(tmp) / f"status-{index}.json"
+                    self.event(target, "UserPromptSubmit", 100, prompt_id="first")
+                    self.event(target, "StopFailure", 110, prompt_id="first",
+                               error=error, last_assistant_message=details)
+                    status = cs.read_claude_status(target, now=111)
+                    self.assertEqual((status.working_count, status.waiting_count, status.unread_done_count), (0, 0, 0))
+                    self.assertEqual([row.idle_reason for row in status.items if row.session_id],
+                                     [expected] if expected else [])
+                    self.event(target, "UserPromptSubmit", 120, prompt_id="next")
+                    self.event(target, "StopFailure", 115, error="rate_limit")
+                    row, = (row for row in cs.read_claude_status(target, now=121).items if row.session_id)
+                    self.assertEqual((row.state, row.idle_reason), ("working", ""))
+
     def test_lifecycle_working_waiting_done_ack(self):
         with TemporaryDirectory() as tmp:
             target = Path(tmp) / "claude-status.json"

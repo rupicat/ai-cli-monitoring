@@ -33,8 +33,22 @@ def _can_replace(old: dict, entry: dict) -> bool:
             return True
     # A later flush of an existing turn cannot reopen a dismissed completion or clear approval.
     return old.get("state") == "waiting" and (
-        entry.get("state") == "done" or (entry.get("state") == "idle" and bool(entry.get("interrupted")))
+        entry.get("state") == "done" or (entry.get("state") == "idle" and any(
+            entry.get(field) for field in ("interrupted", "idle_reason", "turn_failed")
+        ))
     )
+
+
+def _adds_antigravity_idle_reason(old: dict, entry: dict) -> bool:
+    if not (old.get("state") == entry.get("state") == "idle"
+            and old.get("termination_reason") == entry.get("termination_reason") == "ERROR"
+            and not old.get("idle_reason") and entry.get("idle_reason")):
+        return False
+    old_step, new_step = old.get("turn_input_step"), entry.get("turn_input_step")
+    if type(old_step) is int and type(new_step) is int:
+        return old_step == new_step
+    started = number_or_default(old.get("turn_started_at"))
+    return started > 0 and started == number_or_default(entry.get("turn_started_at"))
 
 
 def recover(provider: str, path: Path, home: Path, since: float,
@@ -70,7 +84,13 @@ def recover(provider: str, path: Path, home: Path, since: float,
                     continue
                 entry = dict(entry, **{key: old[key] for key in changed if key in old})
             updated = number_or_default(entry.get("updated_at"))
-            if updated < cutoff or not _can_replace(old, entry):
+            if updated < cutoff:
+                continue
+            if provider == "antigravity" and _adds_antigravity_idle_reason(old, entry):
+                sessions[sid] = dict(old, idle_reason=entry["idle_reason"])
+                count += 1
+                continue
+            if not _can_replace(old, entry):
                 continue
             if provider == "claude" and updated <= number_or_default(data.get("ended_at", {}).get(sid)):
                 continue

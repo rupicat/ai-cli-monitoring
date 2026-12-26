@@ -2,21 +2,21 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
-import shutil
 import signal
 import subprocess
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 
+from monitor_app.antigravity_cli import find_agy_executable, launch_agy
 from monitor_app.cli_discovery import PROBE_ENV, cli_environment
 
-_COMMAND_TIMEOUT = 30.0
+_COMMAND_TIMEOUT = 120.0
 _CANCEL_INTERVAL = 0.25
 _CLEANUP_TIMEOUT = 1.0
 
@@ -82,33 +82,16 @@ def parse_antigravity_usage(data: object) -> list[AntigravityQuota]:
     return [quotas[bucket_id] for bucket_id in _BUCKETS if bucket_id in quotas]
 
 
-def _agy_executable(env: dict[str, str]) -> str | None:
-    path = env.get("PATH", os.defpath)
-    # Select the native Windows executable to avoid invoking a batch-file shell.
-    executable = shutil.which("agy.exe" if os.name == "nt" else "agy", path=path)
-    if executable is not None:
-        return os.path.abspath(executable)
-    if os.name == "nt" and (local_app_data := env.get("LOCALAPPDATA")):
-        candidate = Path(local_app_data) / "agy" / "bin" / "agy.exe"
-        if candidate.is_file():
-            return str(candidate)
-    return None
-
-
 def _run_usage_command(executable: str, cwd: str, env: dict[str, str], cancel: Event | None) -> bytes:
     if cancel is not None and cancel.is_set():
         return b""
-    process = subprocess.Popen(
-        [executable, "usage", "--json"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        cwd=cwd, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        start_new_session=os.name != "nt",
-    )
+    process = launch_agy([executable, "usage", "--json"], cwd, env, stdout=subprocess.PIPE)
 
     deadline = time.monotonic() + _COMMAND_TIMEOUT
     while cancel is None or not cancel.is_set():
         remaining = deadline - time.monotonic()
         if remaining <= 0:
+            logging.warning("ANTIGRAVITY_USAGE_TIMEOUT seconds=%s", _COMMAND_TIMEOUT)
             break
         try:
             stdout, _ = process.communicate(timeout=remaining if cancel is None else min(remaining, _CANCEL_INTERVAL))
@@ -139,7 +122,7 @@ def fetch_antigravity_usage(*, cancel: Event | None = None) -> list[AntigravityQ
     if cancel is not None and cancel.is_set():
         return []
     env = {**cli_environment(), PROBE_ENV: "1", "AGY_CLI_DISABLE_AUTO_UPDATE": "true"}
-    executable = _agy_executable(env)
+    executable = find_agy_executable(env)
     if executable is None:
         return []
     try:

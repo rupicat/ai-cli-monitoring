@@ -90,6 +90,7 @@ def summarize_codex_status(
     data: dict[str, Any], *, now: float | None = None, pinned: tuple[str, ...] = (),
     approval_titles: frozenset[str] = frozenset(),
     subagents: dict[str, dict[str, Any]] | None = None,
+    resume_checks: frozenset[tuple[str, str]] = frozenset(),
 ) -> CodexStatus:
     timestamp = time.time() if now is None else now
     subagents = subagents or {}
@@ -142,7 +143,10 @@ def summarize_codex_status(
         if entry.get("thread_source") == "claude-pm":
             model = f"claude-pm · {model}" if model else "claude-pm"
         parent = record_text(entry.get("subagent_parent"))
-        interrupted = bool(parent and entry.get("interrupted") and state == "idle")
+        idle_reason = record_text(entry.get("idle_reason")) if state == "idle" and timestamp - updated_at <= SESSION_TTL_SECONDS else ""
+        if idle_reason == "quota_exhausted" and (session_id, record_text(entry.get("turn_id"))) in resume_checks:
+            idle_reason = "resume_check"
+        interrupted = bool(parent and (entry.get("interrupted") or idle_reason) and state == "idle")
         row = SessionRow(
             state=state if active else "idle", title=title, prompt=prompt,
             model=model, updated_at=updated_at,
@@ -150,9 +154,10 @@ def summarize_codex_status(
             start_preview=record_text(entry.get("start_preview")),
             started_at=record_timestamp(entry.get("started_at")), session_id=session_id,
             interrupted=interrupted,
+            idle_reason=idle_reason,
         )
         candidates.append(SessionCandidate(
-            group, folder, row, active, parent,
+            group, folder, row, active or bool(idle_reason), parent,
             visible_with_parent=interrupted, completed=state == "done",
         ))
 

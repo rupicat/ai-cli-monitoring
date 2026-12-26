@@ -24,7 +24,9 @@ import time
 from typing import Any
 
 from monitor_app.app_storage import data_directory
+from monitor_app.claude_limit import claude_limit_reason
 from monitor_app.claude_internal_agents import INTERNAL_AGENT_PARENT_LIMIT, read_internal_subagents
+from monitor_app.claude_session_metadata import claude_idle_at, read_claude_session_metadata
 from monitor_app.claude_transcript import (
     EMPTY_TRANSCRIPT, TranscriptState, TranscriptTurn, read_transcript_parent, read_transcript_state,
     transcript_interruption_at,
@@ -202,7 +204,7 @@ def record_hook_event(payload: dict[str, Any], *, path: Path | None = None, now:
         prompt_id = prompt_id if isinstance(prompt_id, str) else ""
         prior_prompt_id = existing.get("prompt_id", "")
         previous_update = float(existing.get("updated_at", 0))
-        if (event in TOOL_EVENTS or event == "UserPromptSubmit") and timestamp < previous_update:
+        if (event in TOOL_EVENTS or event in ("UserPromptSubmit", "StopFailure")) and timestamp < previous_update:
             return data
         transcript_info = None
         recovered_turn = None
@@ -268,7 +270,11 @@ def record_hook_event(payload: dict[str, Any], *, path: Path | None = None, now:
                 waiting_tool = ""
         elif event == "Stop":
             if existing.get("interrupted") and not recovered_turn:
-                return data
+                if not existing.get("idle_reason"):
+                    return data
+                transcript_info = transcript_info or read_transcript_state(transcript, session_id)
+                if transcript_info.latest_work_at <= previous_update:
+                    return data
             continuing = prompt_id and prompt_id == prior_prompt_id and payload.get("stop_hook_active") is True
             if prior_state == "done" and not continuing:
                 return data
@@ -301,6 +307,7 @@ def record_hook_event(payload: dict[str, Any], *, path: Path | None = None, now:
                                 for child in read_internal_subagents(session_id, transcript, now=timestamp))
             if session_id in pinned or has_child:
                 existing["end_reason"] = str(payload.get("reason") or "")
+                existing.pop("idle_reason", None)
                 existing["state"] = "idle"
                 existing["unread_done"] = False
             else:
@@ -324,6 +331,11 @@ def record_hook_event(payload: dict[str, Any], *, path: Path | None = None, now:
             entry["subagent_parent"] = parent_id
         if interrupted:
             entry["interrupted"] = True
+        if event == "StopFailure":
+            reason = claude_limit_reason(payload.get("error"), payload.get("error_details"),
+                                         payload.get("last_assistant_message"))
+            if reason:
+                entry["idle_reason"] = reason
         if reply_preview:
             entry["reply_preview"] = reply_preview
         if (state in ("working", "waiting") and entry["transcript"]
@@ -360,9 +372,11 @@ def record_hook_event(payload: dict[str, Any], *, path: Path | None = None, now:
 
 
 def summarize_claude_status(data: dict[str, Any], *, now: float | None = None, meta: dict[str, Any] | None = None,
-                            pinned: tuple[str, ...] = (), resolve_transcripts: bool = False) -> ClaudeStatus:
+                            pinned: tuple[str, ...] = (), resolve_transcripts: bool = False,
+                            live_sessions: dict[str, dict[str, Any]] | None = None) -> ClaudeStatus:
     timestamp = time.time() if now is None else now
     meta_sessions = (meta or {}).get("sessions") or {}
+    live_sessions = live_sessions or {}
     sessions = data.get("sessions")
     if not isinstance(sessions, dict):
         return ClaudeStatus()
@@ -386,7 +400,8 @@ def summarize_claude_status(data: dict[str, Any], *, now: float | None = None, m
         workspace = os.path.dirname(transcript) or str(entry.get("cwd") or folder)
         group_key = os.path.normcase(os.path.normpath(workspace)) if workspace else ""
         live = EMPTY_TRANSCRIPT
-        if resolve_transcripts and (active or session_id in pinned):
+        recent_idle = state == "idle" and timestamp - updated_at <= SESSION_TTL_SECONDS
+        if resolve_transcripts and (active or recent_idle or session_id in pinned):
             live = read_transcript_state(transcript, session_id)
         prompt = str(entry.get("prompt") or "")
         reply_preview = str(entry.get("reply_preview") or "")
@@ -397,6 +412,11 @@ def summarize_claude_status(data: dict[str, Any], *, now: float | None = None, m
             prompt_id, prompt, updated_at = turn.prompt_id, turn.prompt, turn.started_at
             reply_preview = ""
             state, active = "working", not turn.finished and timestamp - updated_at <= WORKING_STALE_SECONDS
+        if state == "idle" and entry.get("idle_reason") and live.latest_work_at > updated_at:
+            updated_at = live.latest_work_at
+            active = (turn is None or not turn.finished) and timestamp - updated_at <= WORKING_STALE_SECONDS
+            state = "working" if active else "idle"
+            recent_idle = False
         interrupted = state == "idle" and bool(entry.get("interrupted"))
         if state in ("working", "waiting"):
             stopped_at = transcript_interruption_at(live, session_id, prompt_id, updated_at)
@@ -407,6 +427,16 @@ def summarize_claude_status(data: dict[str, Any], *, now: float | None = None, m
             if active and turn and turn.prompt_id == prompt_id:
                 prompt = turn.prompt or prompt
                 start_preview = turn.start_preview
+        idle_reason = entry.get("idle_reason", "") if state == "idle" and recent_idle else ""
+        if (state in ("working", "idle") and live.limit_failure and "end_reason" not in entry
+                and updated_at <= live.limit_failure[1] <= timestamp):
+            idle_reason, updated_at = live.limit_failure
+            state, active = "idle", False
+        if active and state == "working" and session_id in live_sessions:
+            last_work = max(updated_at, turn.updated_at if turn and turn.prompt_id == prompt_id else 0)
+            idle_at = claude_idle_at(live_sessions[session_id], since=last_work, now=timestamp)
+            if idle_at is not None:
+                state, active, updated_at = "idle", False, idle_at
         parent_id = read_transcript_parent(entry, session_id, transcript, resolve=resolve_transcripts) or ""
         candidate = SessionCandidate(group_key, folder, SessionRow(
             state=state if active else "idle",
@@ -419,9 +449,11 @@ def summarize_claude_status(data: dict[str, Any], *, now: float | None = None, m
             updated_at=updated_at,
             started_at=number_or_default(entry.get("started_at"), updated_at),
             session_id=session_id,
-            interrupted=bool(parent_id and interrupted),
+            interrupted=bool(parent_id and (interrupted or idle_reason)),
             is_subsession=bool(parent_id),
-        ), active, parent_id, visible_with_parent=bool(parent_id and interrupted), completed=state == "done")
+            idle_reason=idle_reason,
+        ), active or bool(idle_reason), parent_id, visible_with_parent=bool(parent_id and interrupted),
+            completed=state == "done")
         candidates.append(candidate)
         if active and not candidate.terminal_subagent_expired(timestamp):
             counts[state] += 1
@@ -458,15 +490,18 @@ def summarize_claude_status(data: dict[str, Any], *, now: float | None = None, m
 
 
 def read_claude_status(path: Path | None = None, *, now: float | None = None, meta_path: Path | None = None,
-                       pinned: tuple[str, ...] = (), resolve_transcripts: bool = True) -> ClaudeStatus:
+                       pinned: tuple[str, ...] = (), resolve_transcripts: bool = True,
+                       live_sessions_dir: Path | None = None) -> ClaudeStatus:
     meta = load_status_strict(meta_path or (path.with_name("claude-sessions.json") if path else claude_sessions_path()))
-    return summarize_claude_status(load_status_strict(path or claude_status_path()), now=now, meta=meta,
-                                   pinned=pinned, resolve_transcripts=resolve_transcripts)
+    data = load_status_strict(path or claude_status_path())
+    live = read_claude_session_metadata(live_sessions_dir) if live_sessions_dir is not None else None
+    return summarize_claude_status(data, now=now, meta=meta,
+                                   pinned=pinned, resolve_transcripts=resolve_transcripts, live_sessions=live)
 
 
 def acknowledge_claude_status(
     path: Path | None = None, *, session_id: str | None, through: float, now: float | None = None,
-    pinned: tuple[str, ...] = (), resolve_transcripts: bool = False,
+    pinned: tuple[str, ...] = (), resolve_transcripts: bool = False, live_sessions_dir: Path | None = None,
 ) -> ClaudeStatus:
     """Acknowledge completions through the cutoff and return the updated status."""
     target = path or claude_status_path()
@@ -474,8 +509,9 @@ def acknowledge_claude_status(
         data = load_status_strict(target)
         if acknowledge_completion(data["sessions"], session_id, through):
             save_status_data(data, target)
+    live = read_claude_session_metadata(live_sessions_dir) if live_sessions_dir is not None else None
     return summarize_claude_status(data, now=now, meta=load_status_strict(target.with_name("claude-sessions.json")),
-                                   pinned=pinned, resolve_transcripts=resolve_transcripts)
+                                   pinned=pinned, resolve_transcripts=resolve_transcripts, live_sessions=live)
 
 
 # ---------------------------------------------------------------- CLI
