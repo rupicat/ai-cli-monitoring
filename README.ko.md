@@ -20,11 +20,17 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 
 <img src="docs/images/split-windows.png" alt="Claude, GPT, Antigravity 창을 나란히 붙인 화면" width="860">
 
+### 컴팩트 모드
+
+세 AI의 남은 사용량, 초기화까지 남은 시간, 상태별 세션 수를 작은 창 하나에서 봅니다.
+
+<img src="docs/images/compact-mode.png" alt="Claude, Antigravity, GPT의 사용량 막대와 초기화 시간, 세션 수를 보여주는 컴팩트 모드 화면" width="304">
+
 ### 옵션 화면
 
 | 표시 설정 | 표시 항목 |
 | --- | --- |
-| <img src="docs/images/options-display.png" alt="창 배치, 언어, 테마, 글자 크기, 불투명도, 창 높이 자동 조절, 사용량 갱신 주기, 잔여 한도 기준, 세션 페이징 설정" width="340"> | <img src="docs/images/options-visible.png" alt="AI 서비스별 사용량과 세션 목록 표시 설정" width="340"> |
+| <img src="docs/images/options-display.png" alt="창 배치, 언어, 테마, 글자 크기, 불투명도, 창 높이 자동 조절, 사용량 갱신 주기, 잔여 한도 기준, 컴팩트 모드, 자동 재개, 세션 페이징 설정" width="340"> | <img src="docs/images/options-visible.png" alt="AI 서비스별 사용량과 세션 목록 표시 설정" width="340"> |
 
 | 연동 관리 | 플러그인 |
 | --- | --- |
@@ -47,17 +53,19 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 - Claude·Codex·Antigravity 사용량은 [옵션](#옵션)에서 정한 주기마다 갱신합니다. **↻**로 즉시 갱신할 수 있고, 버튼 위에 마우스를 올리면 마지막 갱신 이후 지난 시간을 확인할 수 있습니다. 사용량 카드를 접으면 서비스 제목줄에서 남은 한도를 볼 수 있습니다.
 - 세션에는 모델, 기록된 추론 수준, 현재 작업 미리보기를 표시합니다. 같은 작업 폴더 아래 세션을 모으고, 서브 에이전트는 자기 부모 세션 아래에 표시합니다. 완료되거나 중단된 서브 에이전트는 30분 뒤 목록에서 빠집니다.
 - **내 응답 필요**에서 승인이나 답변을 기다리는 세션을 모아 봅니다. 완료한 세션은 하나씩 확인할 수 있고, 해당 AI 앱을 보는 동안 화면에 보이는 완료 표시가 자동으로 확인 처리됩니다.
+- **옵션 → 표시 설정**에서 **UI 컴팩트 모드**를 켜면 개별 세션 제목 없이 사용량 막대와 초기화 시간, 상태별 세션 수를 볼 수 있습니다.
+- **옵션 → 표시 설정 → 동작**에서 GPT와 Antigravity의 한도 초기화 후 자동 재개를 각각 켤 수 있습니다. 둘 다 기본값은 꺼짐입니다. Antigravity는 Gemini CLI 대화에 적용됩니다.
 - **옵션 → 플러그인**에서 다른 앱과 세션 건수 및 남은 사용량을 공유할 수 있습니다. [개발자 연동 가이드](docs/external-integrations.md)와 [Stream Deck 설정](docs/stream-deck.md)을 참고하세요.
 - 자주 보는 세션은 핀으로 고정합니다. 언어, 테마, 표시 항목, 알림음 등은 [옵션](#옵션)에서 바꿉니다.
 
 ## Windows에서 시작하기
 
-Windows x64용 0.16.3 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.16.3)
+Windows x64용 0.17.0 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.17.0)
 
 | 배포 파일 | 실행 방법 |
 | --- | --- |
-| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
-| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
+| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.0/ai-cli-monitor-0.17.0-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
+| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.0/ai-cli-monitor-0.17.0-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
 
 내려받은 파일의 SHA-256 값을 릴리스 노트의 체크섬과 비교할 수 있습니다. 설치형 EXE는 코드 서명되지 않았습니다.
 
@@ -160,13 +168,16 @@ claude auth status --text
 | **창 배치** | **통합 창** 또는 **AI별 분리 창**을 선택합니다. 분리 창을 좌우나 위아래로 가까이 옮기면 서로 붙습니다. 도구 모음의 **창 떼기**로 다시 분리할 수 있습니다. 앱을 다시 열어도 각 창의 위치와 붙인 배치가 유지됩니다. |
 | **창 높이 자동 조절** | 켜면 목록에 맞춰 모니터의 사용 가능한 영역 아래쪽까지 창 높이가 늘거나 줄고, 가로 폭은 드래그로 조절합니다. 끄면 현재 높이를 유지하며 가로·세로를 직접 조절합니다. 목록이 창보다 길면 상단 도구 모음은 고정되고 목록만 스크롤됩니다. |
 | **사용량 갱신 주기 (초)** | Claude·Codex·Antigravity 사용량을 갱신하는 간격입니다. 30~3600초, 기본값은 60초입니다. |
+| **UI 컴팩트 모드** | 세 AI를 작은 창 하나에 모아 얇은 사용량 막대와 초기화 시간, 상태별 세션 수를 표시합니다. 끄면 기존 창 배치로 돌아갑니다. |
+| **GPT 한도 초기화 후 자동 재개** | 기본값은 꺼짐입니다. 한도 초기화가 확인되면 같은 대화에서 한 번만 이어서 진행합니다. 수동으로 먼저 이어간 대화는 건너뜁니다. |
+| **Antigravity 한도 초기화 후 자동 재개** | 기본값은 꺼짐입니다. Antigravity CLI에서 시작한 Gemini 대화에 적용됩니다. |
 | **잔여 한도 색상 표시 및 알람 기준** | 남은 비율이 설정값 이하면 막대와 숫자가 경고색으로 바뀝니다. 잔여 한도 알림을 켜면 같은 기준으로 알림을 울립니다. 기본값은 20%입니다. |
 | **Windows 시작 시 자동 실행** | Windows에 로그인하면 모니터를 시작합니다. Windows에서만 사용할 수 있습니다. |
 | **세션 목록 페이징** | 서비스별 세션 목록을 페이지로 나눕니다. **AI별 페이지당 행 수**에서 Claude, Antigravity, GPT의 행 수를 정합니다(기본 6). 끄면 모든 세션을 하나의 스크롤 목록에서 봅니다. **내 응답 필요**는 세 서비스의 대기 세션을 페이지 없이 한 목록에 보여줍니다. |
 
 ### 표시 항목
 
-서비스마다 화면에 보일 항목을 고릅니다. Claude·Antigravity·GPT(Codex)의 사용량과 세션 목록을 각각 켜고 끌 수 있습니다. Antigravity 사용량을 끄면 한도 조회도 멈춥니다.
+서비스마다 화면에 보일 항목을 고릅니다. Claude·Antigravity·GPT(Codex)의 사용량과 세션 목록을 각각 켜고 끌 수 있습니다. Antigravity 사용량을 끄면 한도 조회도 멈춥니다. 자동 재개를 켠 경우에는 초기화를 확인하기 위해 한도를 조회합니다.
 
 ### 연동 관리
 

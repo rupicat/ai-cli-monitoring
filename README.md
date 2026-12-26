@@ -20,11 +20,17 @@ Give each service its own window and attach the windows to each other.
 
 <img src="docs/images/split-windows.png" alt="Claude, GPT, and Antigravity in separate windows attached side by side." width="860">
 
+### Compact mode
+
+See remaining usage, time until reset, and session counts for all three services in one small window.
+
+<img src="docs/images/compact-mode.png" alt="Compact window with usage bars, reset times, and session counts for Claude, Antigravity, and GPT" width="304">
+
 ### Options
 
 | Display | Visible sections |
 | --- | --- |
-| <img src="docs/images/options-display.png" alt="Window layout, language, theme, text size, opacity, automatic window height, usage refresh interval, remaining quota threshold, and session pagination" width="340"> | <img src="docs/images/options-visible.png" alt="Usage and session visibility by service" width="340"> |
+| <img src="docs/images/options-display.png" alt="Window layout, language, theme, text size, opacity, automatic window height, usage refresh interval, remaining quota threshold, compact mode, automatic resume options, and session pagination" width="340"> | <img src="docs/images/options-visible.png" alt="Usage and session visibility by service" width="340"> |
 
 | Integrations | Plugins |
 | --- | --- |
@@ -45,6 +51,8 @@ Start work in your usual terminal or app and keep an eye on multiple projects in
 | Antigravity | Gemini and Claude/GPT 5-hour and weekly limits via signed-in agy 1.5.22+ | Working, waiting for approval or input, done |
 
 - Claude, Codex, and Antigravity usage refreshes at the interval set in [Options](#options). Select **↻** to refresh now, or hover over it to see how long ago usage was last refreshed. Collapse a usage card to see the remaining limit in the service header.
+- In **Options → Display**, turn on **Compact UI mode** for usage bars, reset times, and session counts without individual session titles.
+- Enable automatic resume for Codex or Antigravity in **Options → Display → Behavior**. Each is off by default. The monitor can send one continuation after a confirmed quota reset. Antigravity supports Gemini CLI conversations.
 - Session rows show the model, recorded reasoning effort, and a preview of the current task. Sessions are grouped by folder, with subagents shown beneath their parent. Finished and stopped subagents drop off the list after 30 minutes.
 - Use **Needs your input** to see sessions waiting for your approval or reply. Acknowledge finished sessions individually or let the monitor acknowledge visible completions while their AI app is in front.
 - Share session counts and remaining usage with local apps from **Options → Plugins**. See the [developer integration guide](docs/external-integrations.md) and [Stream Deck setup](docs/stream-deck.md).
@@ -52,12 +60,12 @@ Start work in your usual terminal or app and keep an eye on multiple projects in
 
 ## Getting started on Windows
 
-Download the 0.16.3 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.16.3)
+Download the 0.17.0 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.17.0)
 
 | Download | How to run |
 | --- | --- |
-| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
-| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.16.3/ai-cli-monitor-0.16.3-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
+| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.0/ai-cli-monitor-0.17.0-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
+| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.0/ai-cli-monitor-0.17.0-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
 
 Compare your download's SHA-256 hash with the value in the release notes. The installer EXE is unsigned.
 
@@ -160,13 +168,16 @@ Select the **Options** button in the toolbar. Theme, text size, and opacity chan
 | **Window layout** | Choose **Integrated window** or **Separate windows by AI**. Drag separate windows next to or below each other to attach them. Use **Detach window** in the toolbar to separate them again. The monitor restores the positions and attached layout when it restarts. |
 | **Automatically adjust window height** | When on, the window grows or shrinks with the visible list until it reaches the bottom of the display's usable area, and you drag to adjust its width. When off, the window keeps its current height and you resize it in both directions. When the list is taller than the window, the toolbar stays in place and the list scrolls. |
 | **Usage refresh interval (sec)** | How often Claude, Codex, and Antigravity usage refreshes, from 30 to 3600 seconds. The default is 60. |
+| **Compact UI mode** | Combines all three services into one small window with thin usage bars, reset times, and session counts. Turning it off restores the previous window layout. |
+| **Resume Codex after quota resets** | Off by default. Continues the same eligible conversation once after a confirmed reset, if it has not already been advanced manually. |
+| **Resume Antigravity after quota resets** | Off by default. Applies to eligible Gemini conversations started in the Antigravity CLI. |
 | **Remaining quota color and alert threshold** | Sets the percentage at or below which usage bars and values change color. It also sets the warning threshold when the remaining quota alert is enabled. Default is 20%. |
 | **Start with Windows** | Starts the monitor when you sign in to Windows. Available only on Windows. |
 | **Paginate session lists** | Splits each service's session list into pages. Set **Rows per page by service** for Claude, Antigravity, and GPT (6 by default). When off, each list shows all sessions in one scrollable list. **Needs your input** always lists waiting sessions from all three services without pages. |
 
 ### Visible sections
 
-Choose what the monitor shows for each service: usage and the session list for Claude, Antigravity, and GPT (Codex). Turning off Antigravity usage also stops its quota queries.
+Choose what the monitor shows for each service: usage and the session list for Claude, Antigravity, and GPT (Codex). Turning off Antigravity usage stops its quota queries unless Antigravity automatic resume is enabled.
 
 ### Integrations
 
