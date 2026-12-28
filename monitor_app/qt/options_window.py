@@ -31,6 +31,7 @@ from monitor_app.monitor_preferences import (
 from monitor_app.os_integration.windows_caption import paint_caption
 from monitor_app.quota_alerts import MAX_QUOTA_WARNING_PERCENT
 from monitor_app.qt.integration_tab import IntegrationTab
+from monitor_app.qt.pet_options import PetOptions
 from monitor_app.qt.theme import options_palette, options_stylesheet
 from monitor_app.window_geometry import popup_position
 
@@ -234,6 +235,10 @@ class OptionsWindow(QDialog):
         self.window_mode_picker = self._picker("window_mode_picker", [
             (self._tr("window_integrated"), "integrated"), (self._tr("window_split"), "split"),
         ], prefs.window_mode)
+        self.presentation_picker = self._picker("presentation_picker", [
+            (self._tr("regular_mode"), False), (self._tr("pet_mode"), True),
+        ], prefs.pet_mode)
+        self._labeled(screen, self._tr("presentation"), self.presentation_picker)
         self._labeled(screen, self._tr("window_mode"), self.window_mode_picker)
         self._labeled(screen, self._tr("language"), self.language_picker)
         self._labeled(screen, self._tr("theme"), self.theme_picker)
@@ -257,6 +262,13 @@ class OptionsWindow(QDialog):
         screen.addWidget(self.auto_height_check)
         self.compact_mode_check = self._check("compact_mode", self._tr("compact_mode"), prefs.compact_mode)
         screen.addWidget(self.compact_mode_check)
+        self.pet_group = self._group(column, self._tr("pet_management"))
+        self.pet_options = PetOptions(prefs)
+        self.pet_options.error.connect(self._show_error)
+        self.pet_options.scale.valueChanged.connect(lambda _value: QTimer.singleShot(0, self, self._fit))
+        self.pet_group.addWidget(self.pet_options)
+        self.presentation_picker.currentIndexChanged.connect(self._presentation_changed)
+        self._presentation_changed()
 
         behavior = self._group(column, self._tr("behavior"))
         described = QVBoxLayout()
@@ -325,6 +337,15 @@ class OptionsWindow(QDialog):
         self.paging_check.toggled.connect(self._paging_toggled)
         self._paging_toggled(prefs.session_paging)
         return page
+
+    def _presentation_changed(self) -> None:
+        pet_mode = self.presentation_picker.currentData()
+        self.window_mode_picker.setEnabled(not pet_mode)
+        self.compact_mode_check.setEnabled(not pet_mode)
+        self.auto_height_check.setEnabled(not pet_mode)
+        self.pet_group.parentWidget().setVisible(pet_mode)
+        if hasattr(self, "_fusion"):
+            self._fit()
 
     def _sections_page(self, prefs: Preferences) -> QWidget:
         page, column = self._page()
@@ -537,13 +558,22 @@ class OptionsWindow(QDialog):
         automatic = self.auto_height_check.isChecked()
         mode_changed = automatic != current.uses_automatic_height
         capture_height = (mode_changed and not automatic and not current.compact_mode
-                          and current.window_mode == "integrated")
+                          and current.window_mode == "integrated" and not current.pet_mode)
         parent = self.parentWidget()
         height = current.window_height
         if capture_height:
             height = max(MIN_WINDOW_HEIGHT, parent.height() if parent else MIN_WINDOW_HEIGHT)
+        try:
+            selected_pet = self.pet_options.selected_key(demo=self._demo)
+        except OSError:
+            self._show_error(self._tr("save_failed"), self._tr("pet_file_error"))
+            return
         updated = replace(
             current,
+            pet_mode=self.presentation_picker.currentData(),
+            pet_pack=selected_pet,
+            pet_motion=self.pet_options.motion.isChecked(),
+            pet_scale=self.pet_options.scale.value(),
             window_mode=self.window_mode_picker.currentData(),
             compact_mode=self.compact_mode_check.isChecked(),
             window_auto_height=automatic if mode_changed else current.window_auto_height,

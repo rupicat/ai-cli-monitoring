@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import threading
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -22,11 +23,13 @@ MIN_WINDOW_WIDTH = 304
 MIN_WINDOW_HEIGHT = 200
 DEFAULT_SESSION_PAGE_SIZE = 6
 DEFAULT_TEXT_SCALE = 100
+DEFAULT_PET_SCALE = 100
+MIN_PET_SCALE, MAX_PET_SCALE = 50, 200
 TEXT_SCALES = tuple(range(80, 151, 10))
 # What the monitor window saves by itself: where the user put it and what the user pinned. The options leave these alone.
 WINDOW_OWNED = ("window_x", "window_y", "window_width", "window_height",
                 "pinned_sessions", "ag_pinned_sessions", "gpt_pinned_sessions", "collapsed_usage",
-                "split_window_rectangles", "split_window_links")
+                "split_window_rectangles", "split_window_links", "pet_x", "pet_y")
 _SAVING = threading.Lock()  # the screen and the options save from two threads into one file
 
 
@@ -75,6 +78,12 @@ class Preferences:
     stream_deck_status: bool = False
     window_mode: str = "integrated"
     compact_mode: bool = False
+    pet_mode: bool = False
+    pet_pack: str = ""
+    pet_motion: bool = True
+    pet_scale: int = DEFAULT_PET_SCALE
+    pet_x: int | None = None
+    pet_y: int | None = None
     split_window_rectangles: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)
     split_window_links: tuple[DockLink, ...] = ()
 
@@ -117,6 +126,9 @@ def normalize_preferences(data: Any) -> Preferences:
         return value if type(value) is int and value > 0 else DEFAULT_SESSION_PAGE_SIZE
 
     text_scale = data.get("text_scale")
+    pack = data.get("pet_pack")
+    if not isinstance(pack, str) or not re.fullmatch(r"[0-9a-f]{32}", pack):
+        pack = ""
     return Preferences(
         theme=theme,
         language=normalize_language(data.get("language")),
@@ -149,6 +161,12 @@ def normalize_preferences(data: Any) -> Preferences:
         window_auto_height=window_auto_height if isinstance(window_auto_height, bool) else None,
         window_mode="split" if data.get("window_mode") == "split" else "integrated",
         compact_mode=data.get("compact_mode") is True,
+        pet_mode=data.get("pet_mode") is True,
+        pet_pack=pack,
+        pet_motion=data.get("pet_motion") is not False,
+        pet_scale=bounded_int(data.get("pet_scale"), DEFAULT_PET_SCALE, MIN_PET_SCALE, MAX_PET_SCALE),
+        pet_x=_pet_coordinate(data.get("pet_x")),
+        pet_y=_pet_coordinate(data.get("pet_y")),
         split_window_rectangles=_split_rectangles(data.get("split_window_rectangles")),
         split_window_links=normalize_links(data.get("split_window_links")),
         session_paging=session_paging,
@@ -179,6 +197,10 @@ def _string_list(value: Any) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
     return tuple(dict.fromkeys(item for item in value if isinstance(item, str) and item))[:20]
+
+
+def _pet_coordinate(value: Any) -> int | None:
+    return value if type(value) is int and -(1 << 30) <= value < (1 << 30) else None
 
 
 def _optional_int(value: Any) -> int | None:

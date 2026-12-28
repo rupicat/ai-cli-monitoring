@@ -107,11 +107,11 @@ for package in ('PySide6_Essentials', 'shiboken6'):  # what is inside the Qt lib
     license_files.extend(components)
 
 # The monitor draws with QtCore, QtGui and QtWidgets alone. PyInstaller adds these for every Qt program;
-# the monitor loads no Qt translation, reads only PNG and ICO pictures and opens no network connection through Qt.
+# the monitor loads no Qt translation, reads PNG, WebP and ICO pictures and opens no network connection through Qt.
 unused_qt_modules = ['PySide6.QtDBus', 'PySide6.QtNetwork']
 unused_qt_folders = {'translations', 'networkinformation', 'tls'}
 unused_qt_plugins = {
-    'qgif', 'qicns', 'qjpeg', 'qmacheif', 'qmacjp2', 'qsvg', 'qtga', 'qtiff', 'qwbmp', 'qwebp',  # imageformats
+    'qgif', 'qicns', 'qjpeg', 'qmacheif', 'qmacjp2', 'qsvg', 'qtga', 'qtiff', 'qwbmp',  # imageformats
     'qsvgicon', 'qtuiotouchplugin', 'qminimal', 'qoffscreen',  # iconengines, generic, platforms
 }
 

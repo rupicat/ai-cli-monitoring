@@ -30,6 +30,8 @@ from monitor_app.os_integration.activate_service import activate_service
 from monitor_app.qt.completion_acknowledgment import CompletionAcknowledgment
 from monitor_app.qt.monitor_window_views import MonitorWindowViews
 from monitor_app.qt.options_window import OptionsWindow
+from monitor_app.qt.pet_detail import PetDetail
+from monitor_app.qt.pet_window import PetWindow, service_summary
 from monitor_app.qt.section_header import SectionHeader, icon_pixmap
 from monitor_app.qt.session_dot import SessionDots
 from monitor_app.qt.session_list import SessionList
@@ -103,6 +105,8 @@ class MainWindow(QObject):
         self.options: OptionsWindow | None = None  # the options window while it is open
         self._tried: Preferences | None = None  # the look being tried out in the options window
         self._menu_labels: dict[str, str] = {}  # menu item name -> message key of its label
+        self._pet: PetWindow | None = None
+        self._pet_detail: PetDetail | None = None
         self.frame = WindowFrame(self.prefs, demo=demo)
         try:
             self._assemble(notifier, started_at)
@@ -179,12 +183,15 @@ class MainWindow(QObject):
         self.frame.customContextMenuRequested.connect(self._show_menu)
         self.frame.close_requested.connect(self.close_window)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self.frame).activated.connect(self.close_window)
-        self._views.select_mode(self.prefs)
+        if self.prefs.pet_mode:
+            self._enter_pet_mode()
+        else:
+            self._views.select_mode(self.prefs)
         self._apply_appearance()
         self._usage_stopped.connect(self._finish)
         self._refresh_steps = (self._usage_refresh.poll, self.refresh_claude_usage, self.refresh_usage_display,
                                self.refresh_antigravity, self.refresh_claude, self.refresh_gpt,
-                               self.refresh_attention, self.layout_sections)
+                               self.refresh_attention, self.layout_sections, self._refresh_pet)
         self._redraw()
         self._usage_refresh.poll()  # the workers find this first request when they start
         self._refresh_timer = QTimer(self)
@@ -210,7 +217,7 @@ class MainWindow(QObject):
     def _redraw(self) -> None:
         """Draw every section from what was last read, without reading anything again."""
         for draw in (self.draw_claude_usage, self.refresh_usage_display, self.draw_claude, self.draw_antigravity,
-                     self.draw_gpt, self.refresh_attention, self.layout_sections):
+                     self.draw_gpt, self.refresh_attention, self.layout_sections, self._refresh_pet):
             draw()
 
     def _build_sections(self) -> None:
@@ -339,7 +346,7 @@ class MainWindow(QObject):
 
     def _save_placement(self, changes: dict) -> None:
         """Keep where the user put the window. The demo saves nothing, so it does not move the real monitor."""
-        if self.prefs.compact_mode:
+        if self.prefs.compact_mode or self.prefs.pet_mode:
             return
         if self.demo:
             self.prefs = replace(self.prefs, **{
@@ -357,6 +364,80 @@ class MainWindow(QObject):
             sized = "window_width" in changes or "window_height" in changes
             logging.exception("WINDOW_SIZE_SAVE_ERROR" if sized else "WINDOW_POSITION_SAVE_ERROR")
 
+    def _enter_pet_mode(self) -> None:
+        self._views.hide()
+        self._views.select_mode(replace(self.prefs, window_mode="integrated", compact_mode=False))
+        if self._pet is None:
+            self._pet = PetWindow()
+            self._pet.placed.connect(self._pet_placed)
+            self._pet.detail_requested.connect(self._toggle_pet_detail)
+            self._pet.close_requested.connect(self.close_window)
+            self._pet_menu = QMenu(self._pet)
+            self._pet_options_action = self._pet_menu.addAction(text(self.prefs.language, "options.button"))
+            self._pet_options_action.triggered.connect(lambda _checked=False: self.show_options(self._pet))
+            self._pet_menu.addActions(self.menu.actions())
+            self._pet.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            self._pet.customContextMenuRequested.connect(
+                lambda position: self._pet_menu.popup(self._pet.mapToGlobal(position))
+            )
+            self._pet_detail = PetDetail(self._pet, self._colors)
+            self._pet_detail.options_button.clicked.connect(lambda _checked=False: self.show_options(self._pet_detail))
+            self._pet_detail.refresh_button.clicked.connect(self.refresh_usage)
+            self._pet_detail.scroll.verticalScrollBar().valueChanged.connect(lambda _value: self.dots.sync())
+        for service, (_, usage, _, sessions) in self._views.sections.items():
+            self.usage.show_compact(service, self.prefs.language, enabled=False)
+            self._pet_detail.attach(service, usage, sessions)
+        self._refresh_pet()
+        x, y = self.frame.layout_geometry()[:2]
+        if not self.demo and self.prefs.pet_x is not None and self.prefs.pet_y is not None:
+            x, y = self.prefs.pet_x, self.prefs.pet_y
+        self._pet.place(x, y)
+
+    def _leave_pet_mode(self) -> None:
+        self._pet.hide()
+        self._pet_detail.hide()
+        for section in self._views.sections.values():
+            for widget in section:
+                self.frame.body_layout.addWidget(widget)
+        self.frame.set_automatic_height(self.prefs.uses_automatic_height, self.prefs.window_height)
+
+    def _refresh_pet(self, *, include_detail: bool = False) -> None:
+        if self.prefs.pet_mode and self._pet is not None:
+            sessions, prefs = self.sessions, self._look()
+            summaries = tuple(service_summary(status.items, prefs.language)
+                              for status in (sessions.cl_status, sessions.gpt_status, sessions.ag_status))
+            old_geometry = self._pet.geometry()
+            self._pet.refresh(summaries, prefs, self._colors())
+            panel = self._pet_detail
+            if include_detail or panel.isVisible():
+                panel.refresh(prefs, summaries, self.usage)
+                if panel.isVisible() and self._pet.geometry() != old_geometry:
+                    panel.reposition()
+
+    def _pet_placed(self, changes: dict) -> None:
+        if not self.demo:
+            try:
+                update_preferences(changes)
+            except OSError:
+                logging.exception("PET_POSITION_SAVE_ERROR")
+        self.prefs = replace(self.prefs, **changes)
+        if self._pet_detail.isVisible():
+            self._pet_detail.reposition()
+
+    def _toggle_pet_detail(self) -> None:
+        panel = self._pet_detail
+        if panel.isVisible():
+            panel.hide()
+            return
+        self._redraw()
+        # Fit the populated panel before exposing it on the desktop.
+        self._refresh_pet(include_detail=True)
+        panel.reposition()
+        panel.show()
+        panel.raise_()
+        panel.activateWindow()
+        self.dots.sync()
+
     def _apply_appearance(self) -> None:
         look = self._look()
         style = stylesheet(self._colors(), look.text_scale)
@@ -367,14 +448,18 @@ class MainWindow(QObject):
         self.options_button.setIcon(icon)
         self._views.set_appearance(look, style, icon)
         self._views.set_refresh_hint(self.refresh_button.toolTip())
+        if self._pet_detail is not None:
+            self._pet_detail.options_button.setIcon(icon)
+            self._pet_detail.refresh_button.setToolTip(self.refresh_button.toolTip())
 
     # The options window tries a look out on this window, and saves or drops it.
 
-    def show_options(self, anchor: WindowFrame | None = None) -> None:
+    def show_options(self, anchor: WindowFrame | PetWindow | PetDetail | None = None) -> None:
         if self.closing:
             return
         if self.options is None:
-            frame = anchor or next((part for part in self._views.active_frames() if part.isVisible()), self.frame)
+            frame = anchor or next((part for part in self._views.active_frames() if part.isVisible()),
+                                    self._pet if self.prefs.pet_mode else self.frame)
             self.options = OptionsWindow(lambda: self.prefs, demo=self.demo, background=self._background,
                                          work_area=frame.work_area, parent=frame)
             self.options.previewed.connect(self._try_look)
@@ -410,11 +495,20 @@ class MainWindow(QObject):
         updated = replace(updated, **placement)
         previous, self.prefs = self.prefs, updated
         self.usage.warning_percent = updated.quota_warning_percent
-        mode_changed = (updated.window_mode, updated.compact_mode) != (previous.window_mode, previous.compact_mode)
-        if mode_changed:
+        pet_changed = updated.pet_mode != previous.pet_mode
+        mode_changed = pet_changed or (updated.window_mode, updated.compact_mode) != (
+            previous.window_mode, previous.compact_mode
+        )
+        was_shown = self._views.visible() or (self._pet is not None and self._pet.isVisible())
+        if pet_changed:
+            if updated.pet_mode:
+                self._enter_pet_mode()
+            else:
+                self._leave_pet_mode()
+        if mode_changed and not updated.pet_mode:
             source = self.options.parentWidget() if self.options is not None else None
             self._views.select_mode(updated, anchor=source if isinstance(source, WindowFrame) else None)
-        if height_mode_changed:
+        if height_mode_changed and not updated.pet_mode:
             self.frame.set_automatic_height(updated.compact_mode or updated.uses_automatic_height, updated.window_height)
             self._views.update_height_mode(updated)
         paging = ("session_paging", "claude_page_size", "antigravity_page_size", "gpt_page_size")
@@ -432,6 +526,8 @@ class MainWindow(QObject):
         if updated.language != previous.language:
             self.frame.setWindowTitle(text(updated.language, "app.title"))
             self.options_button.setToolTip(text(updated.language, "options.button"))
+            if self._pet is not None:
+                self._pet_options_action.setText(text(updated.language, "options.button"))
             for action in self.menu.actions():
                 if action.objectName() in self._menu_labels:
                     action.setText(text(updated.language, self._menu_labels[action.objectName()]))
@@ -440,6 +536,12 @@ class MainWindow(QObject):
             self._apply_appearance()
         if mode_changed or updated.quota_warning_percent != previous.quota_warning_percent:
             self._redraw()
+        self._refresh_pet()
+        if pet_changed and was_shown:
+            if updated.pet_mode:
+                self._pet.show()
+            else:
+                self._views.show()
 
     # Each step of the one-second refresh reads its source and redraws, so the ages shown stay current.
 
@@ -488,6 +590,8 @@ class MainWindow(QObject):
         if message != shown:
             self.refresh_button.setToolTip(message)
             self._views.set_refresh_hint(message)
+            if self._pet_detail is not None:
+                self._pet_detail.refresh_button.setToolTip(message)
             if QToolTip.isVisible() and QToolTip.text() == shown:  # Qt leaves a tip that is on screen as it was
                 QToolTip.showText(QCursor.pos(), message, self.refresh_button)
 
@@ -501,9 +605,9 @@ class MainWindow(QObject):
 
     def _draw_sessions(self, sessions: SessionList, shown: bool, badge: tuple[str, str, str],
                        items: tuple[SessionRow, ...], page_size: int) -> None:
-        if self._attention_only or not shown:
+        if (self._attention_only and not self.prefs.pet_mode) or not shown:
             return
-        if self.prefs.compact_mode:
+        if self.prefs.compact_mode and not self.prefs.pet_mode:
             summary = compact_session_badge(items, self._colors(), self.prefs.language)
             sessions.render(*summary, (), language=self.prefs.language, page_size=None)
             return
@@ -544,7 +648,7 @@ class MainWindow(QObject):
 
     def _rows_in_view(self, provider: str) -> tuple[SessionRow, ...]:
         """What the user can see now of one service's list. A hidden or minimized window shows nothing."""
-        frame = self._views.frame_for(provider)
+        frame = self._pet_detail if self.prefs.pet_mode else self._views.frame_for(provider)
         if not frame.isVisible() or frame.isMinimized():
             return ()
         sessions = {"claude": self.claude_list, "antigravity": self.antigravity_list, "codex": self.gpt_list}[provider]
@@ -558,7 +662,7 @@ class MainWindow(QObject):
                                  (self.gpt_list, self.sessions.gpt_status)):
             rows = attention_rows(status.items)
             count += len(rows)
-            if self._attention_only:
+            if self._attention_only and not self.prefs.pet_mode:
                 sessions.render("idle", "", self._colors()["muted"], rows, language=language, page_size=None)
         label = text(language, "session.all_sessions") if self._attention_only else text(
             language, "session.attention_filter", count=count)
@@ -591,6 +695,10 @@ class MainWindow(QObject):
     def layout_sections(self) -> None:
         """Show the parts the settings ask for; with the filter on, only the services that have a waiting session."""
         prefs, filtering = self.prefs, self._attention_only
+        if prefs.pet_mode:
+            self.dots.sync()
+            return
+        compact = prefs.compact_mode
         waiting = {sessions: filtering and bool(sessions.visible_rows)
                    for sessions in (self.claude_list, self.antigravity_list, self.gpt_list)}
         claude_usage = not filtering and prefs.show_claude_usage
@@ -604,14 +712,14 @@ class MainWindow(QObject):
             ("antigravity", self.antigravity_header, ag_usage),
             ("codex", self.gpt_header, gpt_usage),
         ):
-            collapsed = not prefs.compact_mode and service in prefs.collapsed_usage
+            collapsed = not compact and service in prefs.collapsed_usage
             summary, detail = self.usage.compact_usage(service, prefs.language) if enabled and collapsed else ("", "")
             header.show_usage_control(enabled=enabled, collapsed=collapsed, summary=summary,
-                                      detail=detail, language=prefs.language, compact=prefs.compact_mode)
-            self.usage.show_compact(service, prefs.language, enabled=enabled and prefs.compact_mode)
-        claude_body = claude_usage and (prefs.compact_mode or "claude" not in prefs.collapsed_usage)
-        ag_body = ag_usage and (prefs.compact_mode or "antigravity" not in prefs.collapsed_usage)
-        gpt_body = gpt_usage and (prefs.compact_mode or "codex" not in prefs.collapsed_usage)
+                                      detail=detail, language=prefs.language, compact=compact)
+            self.usage.show_compact(service, prefs.language, enabled=enabled and compact)
+        claude_body = claude_usage and (compact or "claude" not in prefs.collapsed_usage)
+        ag_body = ag_usage and (compact or "antigravity" not in prefs.collapsed_usage)
+        gpt_body = gpt_usage and (compact or "codex" not in prefs.collapsed_usage)
         for part, shown in (
             (self.empty_attention, filtering and not any(waiting.values())),
             (self.claude_header, claude_usage or claude_sessions),
@@ -663,7 +771,7 @@ class MainWindow(QObject):
         if not activate_service(service):
             self._completion_focus = None
             QToolTip.showText(QCursor.pos(), text(self.prefs.language, "session.app_unavailable"),
-                              self._views.frame_for(service))
+                              self._pet_detail if self.prefs.pet_mode else self._views.frame_for(service))
 
     def acknowledge_claude(self, row: SessionRow) -> bool:
         """True once the completion is saved as seen."""
@@ -688,8 +796,11 @@ class MainWindow(QObject):
         if self.closing:
             return
         logging.info("WINDOW_SHOW")
-        frame = self._views.show()
-        frame.activateWindow()
+        if self.prefs.pet_mode:
+            self._pet.show()
+            self._pet.raise_()
+        else:
+            self._views.show().activateWindow()
         if self.options is not None:
             self.options.show()  # it left with the windows
             self.options.raise_()
@@ -698,7 +809,8 @@ class MainWindow(QObject):
     @Slot()
     def show_if_hidden(self) -> None:
         """macOS: a click on the Dock icon turns to the app; a hidden window comes back with it."""
-        if not self.closing and not self._views.visible():
+        visible = self._pet.isVisible() if self.prefs.pet_mode else self._views.visible()
+        if not self.closing and not visible:
             self.show()
 
     @Slot()
@@ -709,6 +821,9 @@ class MainWindow(QObject):
         logging.info("WINDOW_HIDE_TO_TRAY")
 
     def _hide_windows(self) -> None:
+        if self._pet is not None:
+            self._pet.hide()
+            self._pet_detail.hide()
         self._views.hide()
         if self.options is not None:
             self.options.hide()  # open still: it comes back with the window
@@ -718,7 +833,9 @@ class MainWindow(QObject):
         """The close button, Escape and the system's close request hide the window while a tray icon can bring it back."""
         if self.closing:
             return
-        if self.has_tray:
+        if self.prefs.pet_mode and self._pet_detail.isVisible():
+            self._pet_detail.hide()
+        elif self.has_tray:
             self.hide()
         else:
             self.shutdown()
@@ -726,10 +843,13 @@ class MainWindow(QObject):
     @Slot()
     def keep_on_top(self) -> None:
         """Windows lets other windows cover an always-on-top one; put the monitor back above them."""
-        if os.name == "nt" and not self.closing and self._views.visible():
+        if os.name == "nt" and not self.closing:
             from monitor_app.os_integration.windows_topmost import restore_topmost
 
-            for frame in self._views.active_frames():
+            frames = self._views.active_frames()
+            if self._pet is not None and self._pet.isVisible():
+                frames = (*frames, self._pet, self._pet_detail)
+            for frame in frames:
                 if frame.isVisible():
                     restore_topmost(int(frame.winId()))
             if self.options is not None and self.options.isVisible():
@@ -838,6 +958,11 @@ class MainWindow(QObject):
             self._stopping = threading.Thread(target=self._stop_usage_worker, name="UsageShutdown", daemon=True)
             self._stopping.start()
         self._stopping.join()
+        if self._pet is not None:
+            self._pet.hide()
+            self._pet.deleteLater()
+            self._pet_detail.hide()
+            self._pet_detail.deleteLater()
         self._views.close()
         self.frame.deleteLater()
         self.deleteLater()

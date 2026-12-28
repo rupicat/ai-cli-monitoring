@@ -350,3 +350,11 @@ Copyright 2002 USC/Information Sciences Institute
 Original license files: xsvg/LICENSE.XSVG.txt
 Qt source attribution: https://github.com/qt/qtbase/blob/v6.12.1/src/gui/util/qt_attribution.json
 
+
+WebP (libwebp)
+==============
+Version: 1.6.0
+License: BSD-3-Clause
+Copyright (c) 2010, Google Inc. All rights reserved.
+Original notice files: libwebp/COPYING, libwebp/PATENTS
+Qt source attribution: https://doc.qt.io/qt-6/qtimageformats-attribution-libwebp.html

@@ -333,7 +333,7 @@ class PreferencesTests(unittest.TestCase):
             self.assertEqual(preferences_path(), current)
             self.assertEqual(load_preferences(), Preferences())
             self.assertFalse(current.exists())
-            updated = Preferences("cream", 180, 80, text_scale=130)
+            updated = Preferences(theme="cream", refresh_seconds=180, opacity=80, text_scale=130)
             save_preferences(updated)
             self.assertTrue(current.is_file())
             self.assertEqual(load_preferences(), updated)
@@ -375,7 +375,7 @@ class PreferencesTests(unittest.TestCase):
         with (TemporaryDirectory() as tmp,
               patch("monitor_app.monitor_preferences.data_directory", return_value=Path(tmp) / "data")):
             custom = Path(tmp) / "custom.json"
-            preferences = Preferences("slate", 120, 65)
+            preferences = Preferences(theme="slate", refresh_seconds=120, opacity=65)
             save_preferences(preferences, custom)
             self.assertEqual(load_preferences(custom), preferences)
             self.assertFalse((Path(tmp) / "data").exists())
@@ -405,9 +405,9 @@ class PreferencesTests(unittest.TestCase):
     def test_invalid_preferences_clamped(self):
         from monitor_app.monitor_preferences import normalize_preferences
         self.assertEqual(normalize_preferences(None), Preferences())
-        self.assertEqual(normalize_preferences({"theme": "???", "refresh_seconds": -8, "opacity": 7}), Preferences("navy", 30, 40))
-        self.assertEqual(normalize_preferences({"theme": "black", "refresh_seconds": 99999, "opacity": 999}), Preferences("black", 3600, 100))
-        self.assertEqual(normalize_preferences({"theme": "white", "refresh_seconds": "bad", "opacity": True}), Preferences("white", 60, 100))
+        self.assertEqual(normalize_preferences({"theme": "???", "refresh_seconds": -8, "opacity": 7}), Preferences(theme="navy", refresh_seconds=30, opacity=40))
+        self.assertEqual(normalize_preferences({"theme": "black", "refresh_seconds": 99999, "opacity": 999}), Preferences(theme="black", refresh_seconds=3600, opacity=100))
+        self.assertEqual(normalize_preferences({"theme": "white", "refresh_seconds": "bad", "opacity": True}), Preferences(theme="white", refresh_seconds=60, opacity=100))
 
     def test_all_themes_have_needed_palette(self):
         from monitor_app.monitor_preferences import THEMES

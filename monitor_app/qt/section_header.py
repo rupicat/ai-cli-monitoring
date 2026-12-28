@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPaintEvent, QPixmap
+from PySide6.QtGui import QBitmap, QColor, QGuiApplication, QPainter, QPaintEvent, QPixmap, QRegion
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
 
 from monitor_app.app_storage import resource_directory
@@ -13,10 +13,20 @@ from monitor_app.qt.theme import role_label
 from monitor_app.session_display import mix_color
 
 
-def icon_pixmap(name: str, size: int = 16) -> QPixmap:
-    """A service icon from the assets folder, drawn size pixels wide."""
+def icon_pixmap(name: str, size: int = 16, *, fit_visible: bool = False) -> QPixmap:
+    """Draw a bundled icon, optionally fitting its visible artwork to a shared size."""
     pixmap = QPixmap(str(resource_directory() / "assets" / f"{name}.png"))
-    if pixmap.width() > size:
+    if fit_visible and not pixmap.isNull():
+        if pixmap.hasAlphaChannel():
+            mask = QBitmap.fromImage(pixmap.toImage().createAlphaMask())
+            bounds = QRegion(mask).boundingRect()
+            if not bounds.isEmpty():
+                pixmap = pixmap.copy(bounds)
+        pixels = round(size * QGuiApplication.primaryScreen().devicePixelRatio())
+        pixmap = pixmap.scaled(pixels, pixels, Qt.AspectRatioMode.KeepAspectRatio,
+                               Qt.TransformationMode.SmoothTransformation)
+        pixmap.setDevicePixelRatio(pixels / size)
+    elif pixmap.width() > size:
         pixels = min(pixmap.width(), round(size * QGuiApplication.primaryScreen().devicePixelRatio()))
         pixmap = pixmap.scaled(pixels, pixels, Qt.AspectRatioMode.KeepAspectRatio,
                                Qt.TransformationMode.SmoothTransformation)

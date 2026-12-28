@@ -325,26 +325,26 @@ class UsagePanel:
         panel.setVisible(enabled)
         if not enabled:
             return
-        quotas, detail = self._summary_quotas(service, language)
+        quotas, detail = self.summary_quotas(service, language)
         panel.setToolTip(detail)
-        panel.status.setText(self._empty_summary(service, language))
+        panel.status.setText(self.empty_summary(service, language))
         panel.status.setVisible(not quotas)
         accent_key = {"claude": "claude", "antigravity": "action", "codex": "accent"}[service]
         self._show_cards(panel.rows, quotas, accent_key, language)
 
     def compact_usage(self, service: str, language: str) -> tuple[str, str]:
         """Return the heading summary when regular usage cards are collapsed."""
-        quotas, detail = self._summary_quotas(service, language)
+        quotas, detail = self.summary_quotas(service, language)
         summary = " · ".join(_quota_amount(quota, language) for quota in quotas)
-        return summary or self._empty_summary(service, language), detail
+        return summary or self.empty_summary(service, language), detail
 
-    def _empty_summary(self, service: str, language: str) -> str:
+    def empty_summary(self, service: str, language: str) -> str:
         if service == "antigravity":
             key = "usage.unavailable_short" if self._antigravity_failed else "usage.loading_short"
             return text(language, key)
         return "—"
 
-    def _summary_quotas(self, service: str, language: str) -> tuple[list[Quota], str]:
+    def summary_quotas(self, service: str, language: str) -> tuple[list[Quota], str]:
         """Pair each window's lowest remaining quota with its own reset time."""
         if service == "antigravity":
             if not self._antigravity_quotas:
