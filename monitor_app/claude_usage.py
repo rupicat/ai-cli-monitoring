@@ -180,7 +180,7 @@ _RESETS = re.compile(r"resets\s+(.+?)\s*(?:\(([^)]+)\))?\s*$", re.IGNORECASE)
 
 
 def _parse_reset_time(text: str, tz_name: str | None, now: float) -> float:
-    """'Nov 28, 6:40am' / 'Dec 8 at 12:50pm' / '6:40am' 같은 초기화 시각을 Unix 초로. 실패하면 0."""
+    """Parse Claude's localized reset clock, with an optional date and year."""
     from datetime import datetime, timedelta
     tz = None
     if tz_name:
@@ -190,17 +190,23 @@ def _parse_reset_time(text: str, tz_name: str | None, now: float) -> float:
         except (ZoneInfoNotFoundError, ValueError):
             return 0.0
     base = datetime.fromtimestamp(now, tz) if tz else datetime.fromtimestamp(now)
-    # 새 CLI는 날짜와 시각 사이에 'at'을 넣는다('Dec 8 at 12:50pm').
-    cleaned = " ".join(word for word in text.replace(".", "").split() if word.lower() != "at").upper()
-    for fmt, has_date in (("%b %d, %I:%M%p", True), ("%b %d, %I%p", True), ("%b %d %I:%M%p", True),
-                          ("%b %d %I%p", True), ("%I:%M%p", False), ("%I%p", False)):
+    fields = [word.upper() for word in text.replace(".", "").replace(",", " ").split()
+              if word.lower() != "at"]
+    inferred_year = len(fields) == 3
+    if inferred_year:
+        fields.insert(2, str(base.year))
+    has_date = len(fields) == 4
+    if not has_date and len(fields) != 1:
+        return 0.0
+    date_format = "%b %d %Y " if has_date else ""
+    for clock_format in ("%I:%M%p", "%I%p"):
         try:
-            parsed = datetime.strptime(cleaned, fmt)
+            parsed = datetime.strptime(" ".join(fields), date_format + clock_format)
         except ValueError:
             continue
         if has_date:
-            candidate = parsed.replace(year=base.year, tzinfo=base.tzinfo)
-            if candidate < base - timedelta(days=180):  # 연말을 넘긴 경우
+            candidate = parsed.replace(tzinfo=base.tzinfo)
+            if inferred_year and candidate < base - timedelta(days=180):
                 candidate = candidate.replace(year=base.year + 1)
         else:
             candidate = base.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)

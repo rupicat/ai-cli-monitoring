@@ -682,6 +682,21 @@ class ClaudeUsageCommandTests(unittest.TestCase):
         self.assertEqual(parsed["five_hour"]["resets_at"], datetime(2026, 12, 8, 12, 50, tzinfo=seoul).timestamp())
         self.assertEqual(parsed["seven_day"]["resets_at"], datetime(2026, 12, 13, 6, 0, tzinfo=seoul).timestamp())
 
+    def test_weekly_reset_preserves_the_explicit_year_from_cli(self):
+        from datetime import datetime, timedelta, timezone
+        seoul = timezone(timedelta(hours=9))
+        now = datetime(2026, 12, 28, 11, 13, tzinfo=seoul).timestamp()
+        sample = (
+            "Current session: 27% used · resets Dec 28, 12pm (Asia/Seoul)\n"
+            "Current week (all models): 45% used · resets Jan 3, 2027, 6am (Asia/Seoul)\n"
+            "Current week (Fable): 0% used · resets Jan 3, 2027, 6am (Asia/Seoul)\n"
+        )
+        with patch("zoneinfo.ZoneInfo", return_value=seoul):
+            parsed = cu.parse_usage_output(sample, now=now)
+        self.assertEqual(parsed["five_hour"]["resets_at"], datetime(2026, 12, 28, 12, tzinfo=seoul).timestamp())
+        self.assertEqual(parsed["seven_day"]["used_percentage"], 45)
+        self.assertEqual(parsed["seven_day"]["resets_at"], datetime(2027, 1, 3, 6, tzinfo=seoul).timestamp())
+
     def test_unknown_text_gives_nothing(self):
         self.assertEqual(cu.parse_usage_output("something else"), {})
 
