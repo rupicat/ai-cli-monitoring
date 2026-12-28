@@ -3,10 +3,12 @@
 Open **Options → Display → Display mode → Pet mode**. The three rows beside
 the pet show Claude, GPT, and Antigravity. Click the pet for a compact usage
 summary. The status rows beside the pet reappear when you close the summary.
-Select any service row to expand its usage details and sessions. Drag the pet to move it, or right-click it to open Options.
+Select a service row to show its sessions. Expanding Antigravity also shows its Claude / GPT shared quota. Drag the pet to move it, or right-click it to open Options.
 Its position is saved separately from the existing window.
 
 Under **Pet management**, use **Character size** to scale the pet from 50% to 200%.
+Choose **Show 5-hour quota** and **Show weekly quota** to control which bars appear.
+Both bars show the time until reset and the remaining percentage. With one period enabled, its bar uses the full row.
 Choose **Export pet** as a starting point.
 Edit the images or manifest, ZIP the files at the archive root, and choose
 **Import pet**. Preview it there and choose **Apply and save**. Use **Use default**

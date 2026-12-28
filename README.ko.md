@@ -26,11 +26,21 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 
 <img src="docs/images/compact-mode.png" alt="Claude, Antigravity, GPT의 사용량 막대와 초기화 시간, 세션 수를 보여주는 컴팩트 모드 화면" width="304">
 
+### 데스크톱 펫과 사용자 스킨
+
+**옵션 → 표시 설정 → 표시 모드**에서 **펫 모드**를 선택합니다. 기본 오피스 펫 옆에 Claude·GPT·Antigravity의 상태가 표시됩니다. 펫을 누르면 선택한 한도의 남은 비율과 초기화까지 남은 시간을 볼 수 있습니다. 서비스 행을 펼치면 세션 목록이 나오고, Antigravity에서는 Claude / GPT 공유 한도도 표시됩니다.
+
+| 펫을 누르기 전 | 펫을 누른 뒤 |
+| --- | --- |
+| <img src="docs/images/pet-mode-before.png" alt="오피스 펫 오른쪽에 세 AI 상태가 표시된 화면" width="373"> | <img src="docs/images/pet-mode-after.png" alt="사용량 막대, 초기화까지 남은 시간, Antigravity의 Claude / GPT 공유 한도가 표시된 펫 상세 창" width="367"> |
+
+**펫 관리**에서 캐릭터 크기, 애니메이션, 표시할 한도를 바꿀 수 있습니다. **펫 내보내기**로 예제 ZIP을 받고 PNG 또는 애니메이션 WebP로 바꾼 다음 **펫 가져오기**로 적용합니다. [펫 스킨 만들기](docs/pets.md)
+
 ### 옵션 화면
 
 | 표시 설정 | 표시 항목 |
 | --- | --- |
-| <img src="docs/images/options-display.png" alt="창 배치, 언어, 테마, 글자 크기, 불투명도, 창 높이 자동 조절, 사용량 갱신 주기, 잔여 한도 기준, 컴팩트 모드, 자동 재개, 세션 페이징 설정" width="340"> | <img src="docs/images/options-visible.png" alt="AI 서비스별 사용량과 세션 목록 표시 설정" width="340"> |
+| <img src="docs/images/options-display.png" alt="펫 모드가 선택된 표시 설정. 스킨 미리보기, 캐릭터 크기, 가져오기와 내보내기, 애니메이션, 한도 표시 옵션" width="340"> | <img src="docs/images/options-visible.png" alt="AI 서비스별 사용량과 세션 목록 표시 설정" width="340"> |
 
 | 연동 관리 | 플러그인 |
 | --- | --- |
@@ -60,12 +70,12 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 
 ## Windows에서 시작하기
 
-Windows x64용 0.17.2 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.17.2)
+Windows x64용 0.18.2 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.18.2)
 
 | 배포 파일 | 실행 방법 |
 | --- | --- |
-| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.2/ai-cli-monitor-0.17.2-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
-| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.2/ai-cli-monitor-0.17.2-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
+| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
+| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
 
 내려받은 파일의 SHA-256 값을 릴리스 노트의 체크섬과 비교할 수 있습니다. 설치형 EXE는 코드 서명되지 않았습니다.
 
@@ -165,6 +175,7 @@ claude auth status --text
 | **색상 테마** | 네이비, 블랙, 화이트, 웜 크림, 슬레이트 블루 중에서 고릅니다. |
 | **텍스트 크기** | 80%~150%를 10% 단위로 고릅니다. |
 | **창 불투명도** | 40%~100%를 5% 단위로 조절합니다. |
+| **표시 모드** | 기본 창과 **펫 모드**를 전환합니다. 펫 모드를 선택하면 **펫 관리**가 나타납니다. |
 | **창 배치** | **통합 창** 또는 **AI별 분리 창**을 선택합니다. 분리 창을 좌우나 위아래로 가까이 옮기면 서로 붙습니다. 도구 모음의 **창 떼기**로 다시 분리할 수 있습니다. 앱을 다시 열어도 각 창의 위치와 붙인 배치가 유지됩니다. |
 | **창 높이 자동 조절** | 켜면 목록에 맞춰 모니터의 사용 가능한 영역 아래쪽까지 창 높이가 늘거나 줄고, 가로 폭은 드래그로 조절합니다. 끄면 현재 높이를 유지하며 가로·세로를 직접 조절합니다. 목록이 창보다 길면 상단 도구 모음은 고정되고 목록만 스크롤됩니다. |
 | **사용량 갱신 주기 (초)** | Claude·Codex·Antigravity 사용량을 갱신하는 간격입니다. 30~3600초, 기본값은 60초입니다. |

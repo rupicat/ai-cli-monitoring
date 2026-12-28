@@ -26,11 +26,21 @@ See remaining usage, time until reset, and session counts for all three services
 
 <img src="docs/images/compact-mode.png" alt="Compact window with usage bars, reset times, and session counts for Claude, Antigravity, and GPT" width="304">
 
+### Desktop pet and custom skins
+
+Switch to **Pet mode** in **Options → Display → Display mode**. The bundled animated Office Pet shows the status of Claude, GPT, and Antigravity beside it. Click the pet to see the selected quota bars and time until reset. Select a service to see its sessions. Expanding Antigravity also shows its shared Claude / GPT quota.
+
+| Before clicking the pet | After clicking the pet |
+| --- | --- |
+| <img src="docs/images/pet-mode-before.png" alt="Office Pet with the three AI status rows" width="373"> | <img src="docs/images/pet-mode-after.png" alt="Pet details showing remaining quotas, reset countdowns, and Antigravity's expanded shared quota" width="367"> |
+
+In **Pet management**, change the character size, toggle animation, and choose which quota periods appear. Use **Export pet** to get a template ZIP and **Import pet** to try your own PNG or animated WebP skin. [Create a desktop pet](docs/pets.md)
+
 ### Options
 
 | Display | Visible sections |
 | --- | --- |
-| <img src="docs/images/options-display.png" alt="Window layout, language, theme, text size, opacity, automatic window height, usage refresh interval, remaining quota threshold, compact mode, automatic resume options, and session pagination" width="340"> | <img src="docs/images/options-visible.png" alt="Usage and session visibility by service" width="340"> |
+| <img src="docs/images/options-display.png" alt="Display settings with Pet mode selected, including the skin preview, size, import and export, animation, and quota period options" width="340"> | <img src="docs/images/options-visible.png" alt="Usage and session visibility by service" width="340"> |
 
 | Integrations | Plugins |
 | --- | --- |
@@ -60,12 +70,12 @@ Start work in your usual terminal or app and keep an eye on multiple projects in
 
 ## Getting started on Windows
 
-Download the 0.17.2 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.17.2)
+Download the 0.18.2 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.18.2)
 
 | Download | How to run |
 | --- | --- |
-| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.2/ai-cli-monitor-0.17.2-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
-| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.17.2/ai-cli-monitor-0.17.2-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
+| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
+| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
 
 Compare your download's SHA-256 hash with the value in the release notes. The installer EXE is unsigned.
 
@@ -165,6 +175,7 @@ Select the **Options** button in the toolbar. Theme, text size, and opacity chan
 | **Color theme** | Navy, Black, White, Warm Cream, or Slate Blue. |
 | **Text size** | 80% to 150%, in steps of 10%. |
 | **Window opacity** | 40% to 100%, in steps of 5%. |
+| **Display mode** | Switch between the regular monitor window and **Pet mode**. **Pet management** appears when Pet mode is selected. |
 | **Window layout** | Choose **Integrated window** or **Separate windows by AI**. Drag separate windows next to or below each other to attach them. Use **Detach window** in the toolbar to separate them again. The monitor restores the positions and attached layout when it restarts. |
 | **Automatically adjust window height** | When on, the window grows or shrinks with the visible list until it reaches the bottom of the display's usable area, and you drag to adjust its width. When off, the window keeps its current height and you resize it in both directions. When the list is taller than the window, the toolbar stays in place and the list scrolls. |
 | **Usage refresh interval (sec)** | How often Claude, Codex, and Antigravity usage refreshes, from 30 to 3600 seconds. The default is 60. |
