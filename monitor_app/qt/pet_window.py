@@ -23,7 +23,12 @@ PET_STATES = {"approval_required": "attention", "waiting": "attention",
               "working": "working", "done": "completed"}
 IMAGE_SIZE = QSize(112, 136)
 GAP = 8
-STATUS_WIDTH, STATUS_GAP = 253, 5
+STATUS_GAP = 5
+STATUS_KEYS = {
+    "approval_required": "pet.approval", "waiting": "session.folder_waiting",
+    "working": "session.compact_working", "error": "session.compact_error", "done": "session.compact_done",
+}
+PILL_STATUS_KEYS = {**STATUS_KEYS, "quota_exhausted": "pet.quota_exhausted", "resume_check": "pet.resume_check"}
 
 
 def service_summary(rows: tuple[SessionRow, ...], language: str) -> tuple[str, str]:
@@ -36,9 +41,7 @@ def service_summary(rows: tuple[SessionRow, ...], language: str) -> tuple[str, s
             unique[row.session_id] = state
     counts = Counter(unique.values())
     state = next((key for key in PRIORITY if counts[key]), "idle")
-    keys = {"approval_required": "pet.approval", "waiting": "session.folder_waiting",
-            "working": "session.compact_working", "error": "session.compact_error", "done": "session.compact_done"}
-    return state, text(language, keys.get(state, f"session.{state}"), count=counts[state])
+    return state, text(language, STATUS_KEYS.get(state, f"session.{state}"), count=counts[state])
 
 
 def status_color(state: str, colors: dict[str, str]) -> str:
@@ -177,7 +180,6 @@ class PetWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setObjectName("pet_window")
-        self.setFixedWidth(IMAGE_SIZE.width() + STATUS_GAP + STATUS_WIDTH)
         self._origin: tuple[QPoint, QPoint] | None = None
         self._dragged = False
         self._key: str | None = None
@@ -192,7 +194,6 @@ class PetWindow(QWidget):
         layout.addWidget(self.portrait)
         self._summary = QWidget()
         self._summary.setObjectName("pet_service_status")
-        self._summary.setFixedWidth(STATUS_WIDTH)
         panel = QVBoxLayout(self._summary)
         panel.setContentsMargins(0, 0, 0, 0)
         panel.setSpacing(4)
@@ -202,11 +203,10 @@ class PetWindow(QWidget):
         for service in SERVICES:
             pill = StatusPill()
             line = QHBoxLayout(pill)
-            line.setContentsMargins(12, 5, 10, 5)
+            line.setContentsMargins(12, 5, 8, 5)
             line.setSpacing(8)
             name = QLabel(service)
             name.setObjectName("pet_service")
-            name.setFixedWidth(90)
             state = QLabel()
             state.setTextFormat(Qt.TextFormat.PlainText)
             dot = StatusDot()
@@ -226,7 +226,7 @@ class PetWindow(QWidget):
         if key == self._rendered:
             return
         self._rendered = key
-        old_size = self.portrait.size()
+        old_size = self.size()
         self.portrait.set_scale(prefs.pet_scale)
         strongest = min((state for state, _ in summaries), key=PRIORITY.index)
         images = self._pack.images if self._pack else {}
@@ -244,25 +244,39 @@ class PetWindow(QWidget):
         fill.setAlpha(224)
         edge = QColor(mix_color(colors["bg"], colors["text"], .19))
         edge.setAlpha(215)
-        for (pill, _, dot, label), (state, caption) in zip(self._rows, summaries, strict=True):
+        for (pill, name, dot, label), (state, caption) in zip(self._rows, summaries, strict=True):
             pill.fill, pill.edge = fill, edge
             pill.update()
             dot.set_state(status_color(state, colors), filled=state != "idle")
+            name.ensurePolished()
             label.ensurePolished()
             label.setAccessibleName(caption)
             label.setToolTip(caption)
-            # Leave room for the portrait, service name, dot, and side insets.
-            label.setText(label.fontMetrics().elidedText(caption, Qt.TextElideMode.ElideRight, 126))
-        panel_width = 0 if self._summary.isHidden() else STATUS_GAP + STATUS_WIDTH
+            displayed = text(prefs.language, PILL_STATUS_KEYS[state]) if state in ("quota_exhausted", "resume_check") else caption
+            label.setText(displayed)
+        self._fit_summary_width(prefs.language)
+        panel_width = 0 if self._summary.isHidden() else STATUS_GAP + self._summary.width()
         self.setFixedWidth(self.portrait.width() + panel_width)
         self.setMinimumHeight(max(self.portrait.height(), self._summary.sizeHint().height()))
         self.adjustSize()
-        if self.isVisible() and self.portrait.size() != old_size:
+        if self.isVisible() and self.size() != old_size:
             self.place(self.x(), self.y())
+
+    def _fit_summary_width(self, language: str) -> None:
+        # Reserve the usual two-digit counts so short updates keep every row aligned.
+        captions = [text(language, PILL_STATUS_KEYS.get(state, f"session.{state}"), count=99) for state in PRIORITY]
+        captions.extend(label.text() for _, _, _, label in self._rows)
+        status_font = self._rows[0][3].fontMetrics()
+        status_width = max(map(status_font.horizontalAdvance, captions))
+        name_width = max(name.sizeHint().width() for _, name, _, _ in self._rows)
+        for _, name, _, label in self._rows:
+            name.setFixedWidth(name_width)
+            label.setFixedWidth(status_width)
+        self._summary.setFixedWidth(max(pill.sizeHint().width() for pill, _, _, _ in self._rows))
 
     def set_summary_visible(self, visible: bool) -> None:
         self._summary.setVisible(visible)
-        panel_width = STATUS_GAP + STATUS_WIDTH if visible else 0
+        panel_width = STATUS_GAP + self._summary.width() if visible else 0
         self.setFixedWidth(self.portrait.width() + panel_width)
         self.adjustSize()
         if visible and self.isVisible():

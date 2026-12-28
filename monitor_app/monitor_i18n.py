@@ -49,6 +49,8 @@ _MESSAGES: dict[str, tuple[str, str]] = {
     ),
     "options.pet_file_error": ("Could not write the pet file.", "펫 파일을 저장할 수 없습니다."),
     "pet.open_detail": ("Show or hide usage and sessions", "사용량과 세션 목록 펼치기 또는 접기"),
+    "pet.quota_exhausted": ("Limit reached", "사용 한도 소진"),
+    "pet.resume_check": ("Resume check", "재개 확인 필요"),
     "pet.approval": ("Approval needed {count}", "승인 필요 {count}"),
     "options.window_mode": ("Window layout", "창 배치"),
     "options.window_integrated": ("Integrated window", "통합 창"),

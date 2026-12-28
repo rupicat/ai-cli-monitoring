@@ -161,6 +161,33 @@ class PetModeTests(QtTestCase):
         self.settle()
         self.assertFalse(detail.shared_quota.isVisible())
 
+    def test_pet_status_width_reserves_long_labels_and_displays_full_large_counts(self):
+        window = self.monitor(Preferences(pet_mode=True, language="ko"))
+        pet = window._pet
+        self.sessions.cl_status = ClaudeStatus(items=(SessionRow("idle", session_id="1", idle_reason="quota_exhausted"),))
+        window._refresh_pet()
+        self.settle()
+        pill, _, _, quota_label = pet._rows[0]
+        self.assertEqual(quota_label.text(), "사용 한도 소진")
+        self.assertEqual(quota_label.toolTip(), "사용 한도 소진 · 초기화 대기")
+        self.assertLess(pill.width(), 253)
+        initial_width = pill.width()
+
+        self.sessions.cl_status = ClaudeStatus(items=(SessionRow("working", session_id="1"),))
+        window._refresh_pet()
+        self.settle()
+        self.assertEqual(pill.width(), initial_width)
+
+        window.apply_preferences(replace(window.prefs, language="en", text_scale=150))
+        self.sessions.cl_status = ClaudeStatus(items=tuple(
+            SessionRow("approval_required", session_id=str(index)) for index in range(100)
+        ))
+        window._refresh_pet()
+        self.settle()
+        self.assertEqual(quota_label.text(), "Approval needed 100")
+        self.assertGreaterEqual(quota_label.width(), quota_label.fontMetrics().horizontalAdvance(quota_label.text()))
+        self.assertEqual(pill.width() - quota_label.geometry().right() - 1, 8)
+
     def test_portrait_outline_only_appears_after_keyboard_navigation(self):
         surface = QWidget()
         self.addCleanup(self.release, surface)
