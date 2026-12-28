@@ -384,9 +384,8 @@ class MainWindow(QObject):
             self._pet_detail.options_button.clicked.connect(lambda _checked=False: self.show_options(self._pet_detail))
             self._pet_detail.refresh_button.clicked.connect(self.refresh_usage)
             self._pet_detail.scroll.verticalScrollBar().valueChanged.connect(lambda _value: self.dots.sync())
-        for service, (_, usage, _, sessions) in self._views.sections.items():
-            self.usage.show_compact(service, self.prefs.language, enabled=False)
-            self._pet_detail.attach(service, usage, sessions)
+        for service, (_, _, _, sessions) in self._views.sections.items():
+            self._pet_detail.attach(service, sessions)
         self._refresh_pet()
         x, y = self.frame.layout_geometry()[:2]
         if not self.demo and self.prefs.pet_x is not None and self.prefs.pet_y is not None:

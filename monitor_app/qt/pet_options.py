@@ -65,6 +65,12 @@ class PetOptions(QWidget):
         buttons.addStretch()
         column.addLayout(buttons)
         column.addWidget(self.motion)
+        self.five_hour = QCheckBox(self._tr("pet_show_five_hour"))
+        self.weekly = QCheckBox(self._tr("pet_show_weekly"))
+        self.five_hour.setChecked(prefs.pet_show_five_hour)
+        self.weekly.setChecked(prefs.pet_show_weekly)
+        column.addWidget(self.five_hour)
+        column.addWidget(self.weekly)
         self._update()
 
     def _tr(self, key: str) -> str:

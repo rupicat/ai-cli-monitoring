@@ -4,6 +4,7 @@ from io import BytesIO
 from unittest.mock import Mock
 import json
 import struct
+import time
 from zipfile import ZipFile
 
 from tests.qt_support import QtTestCase
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from monitor_app import pet_pack
 from monitor_app.antigravity_hook import AntigravityStatus
+from monitor_app.antigravity_usage import AntigravityQuota
 from monitor_app.claude_status import ClaudeStatus
 from monitor_app.codex_status import CodexStatus
 from monitor_app.monitor_usage import Quota
@@ -61,7 +63,9 @@ class PetModeTests(QtTestCase):
         pet = window._pet
         self.assertTrue(pet.isVisible())
         self.assertFalse(window._views.visible())
-        window.usage.current = ("", [Quota("", 62, None, 300)], None)
+        now = int(time.time())
+        window.usage.current = ("", [Quota("", 62, now + 2 * 3600 + 32 * 60 + 30, 300),
+                                     Quota("", 44, now + 6 * 86400 + 19 * 3600 + 1800, 10080)], None)
         self.assertFalse(pet.portrait.icon().isNull())
         self.assertEqual([(name.text(), state.text()) for _, name, _, state in pet._rows], [
             ("Claude", "Working 1"), ("GPT", "Approval needed 1"), ("Antigravity", "Done 1"),
@@ -76,15 +80,33 @@ class PetModeTests(QtTestCase):
         self.assertFalse(window.frame.isVisible())
         self.assertTrue(all(card.summary.isVisible() and not card.details.isVisible()
                             for card in detail.cards.values()))
-        self.assertEqual(detail.cards["codex"].value.text(), "62%")
-        self.assertTrue(detail.cards["codex"].bar.isVisible())
-        self.assertGreater(detail.cards["codex"].bar.width(), 40)
-        self.assertGreater(detail.cards["codex"].status.height(), 6)
-        self.assertGreater(detail.cards["codex"].icon.height(), 6)
-        self.assertGreater(detail.cards["codex"].value.height(), 6)
+        card = detail.cards["codex"]
+        five_hour, weekly = card.quota.meters.values()
+        self.assertEqual((five_hour.value.text(), weekly.value.text()), ("62%", "44%"))
+        self.assertEqual((five_hour.duration.text(), weekly.duration.text()), ("2h 32m", "6d 19h"))
+        self.assertTrue(five_hour.bar.isVisible() and weekly.bar.isVisible())
+        self.assertEqual(five_hour.y(), weekly.y())
+        self.assertLess(five_hour.x(), weekly.x())
+        half_width = weekly.bar.width()
+        self.assertGreater(half_width, 40)
+        self.assertGreater(card.status.height(), 6)
+        self.assertGreater(card.icon.height(), 6)
+        window.apply_preferences(replace(window.prefs, pet_show_five_hour=False))
+        self.settle()
+        self.assertFalse(five_hour.isVisible())
+        self.assertTrue(weekly.isVisible())
+        self.assertGreater(weekly.bar.width(), half_width)
+        window.apply_preferences(replace(window.prefs, pet_show_five_hour=True, pet_show_weekly=False))
+        self.settle()
+        self.assertTrue(five_hour.isVisible())
+        self.assertFalse(weekly.isVisible())
+        self.assertGreater(five_hour.bar.width(), half_width)
+        window.apply_preferences(replace(window.prefs, pet_show_weekly=True))
         QTest.mouseClick(detail.cards["codex"].summary, Qt.MouseButton.LeftButton)
         self.settle()
-        self.assertTrue(window.usage.codex.isVisible())
+        self.assertFalse(window.usage.codex.isVisible())
+        self.assertEqual(card.content.count(), 1)
+        self.assertTrue(five_hour.isVisible() and weekly.isVisible())
         self.assertTrue(window.gpt_list.isVisible())
         self.assertFalse(window.claude_list.isVisible())
         self.assertEqual(self.sessions.acknowledge_antigravity.call_count, 0)
@@ -103,6 +125,41 @@ class PetModeTests(QtTestCase):
         self.assertTrue(window._views.split)
         self.assertEqual({key: frame.layout_geometry()[:3] for key, frame in window._views.frames.items()},
                          {key: geometry[:3] for key, geometry in old.items()})
+
+    def test_antigravity_expands_shared_quota_without_repeating_gemini(self):
+        window = self.monitor(Preferences(pet_mode=True, show_antigravity_sessions=False))
+        quotas = [
+            AntigravityQuota("gemini", 300, 72, None),
+            AntigravityQuota("gemini", 10080, 58, None),
+            AntigravityQuota("claude_gpt", 300, 22, None),
+            AntigravityQuota("claude_gpt", 10080, 18, None),
+        ]
+        window._antigravity_usage.poll = Mock()
+        window._antigravity_usage.quotas = quotas
+        window._toggle_pet_detail()
+        self.settle()
+        detail = window._pet_detail
+        card = detail.cards["antigravity"]
+        gemini, shared = card.quota.meters, detail.shared_meters.meters
+        self.assertEqual((gemini[300].value.text(), gemini[10080].value.text()), ("72%", "58%"))
+        self.assertFalse(detail.shared_quota.isVisible())
+
+        QTest.mouseClick(card.summary, Qt.MouseButton.LeftButton)
+        self.settle()
+        self.assertTrue(detail.shared_quota.isVisible())
+        self.assertEqual((shared[300].value.text(), shared[10080].value.text()), ("22%", "18%"))
+        self.assertEqual(detail.shared_title.text(), "Claude / GPT")
+        self.assertFalse(window.antigravity_list.isVisible())
+        self.assertFalse(window.usage.antigravity.isVisible())
+        window.apply_preferences(replace(window.prefs, pet_show_five_hour=False))
+        self.settle()
+        self.assertFalse(gemini[300].isVisible())
+        self.assertFalse(shared[300].isVisible())
+        self.assertTrue(shared[10080].isVisible())
+
+        QTest.mouseClick(card.summary, Qt.MouseButton.LeftButton)
+        self.settle()
+        self.assertFalse(detail.shared_quota.isVisible())
 
     def test_portrait_outline_only_appears_after_keyboard_navigation(self):
         surface = QWidget()
@@ -176,6 +233,15 @@ class PetModeTests(QtTestCase):
         self.assertGreaterEqual(detail.x(), pet.x())
         self.assertLess(detail.geometry().bottom(), pet.y())
         self.assertLess(detail._tail_x, detail.width() // 3)
+
+        last = detail.cards["antigravity"].summary
+        last.setFocus()
+        self.settle()
+        snapshot = detail.grab()
+        image, scale = snapshot.toImage(), snapshot.devicePixelRatio()
+        panel_bottom = detail.surface.geometry().bottom()
+        for x in (1, detail.width() - 2):
+            self.assertEqual(image.pixelColor(int(x * scale), int((panel_bottom - 1) * scale)).alpha(), 0)
         self.assertFalse(detail.app_icon.pixmap().isNull())
         self.assertLess(detail.app_icon.x(), detail.title.x())
         self.assertLess(detail.options_button.x(), detail.refresh_button.x())
@@ -236,6 +302,8 @@ class PetModeTests(QtTestCase):
         window.show_options()
         options = window.options
         self.assertEqual(options.pet_options.scale.value(), 100)
+        self.assertTrue(options.pet_options.five_hour.isChecked() and options.pet_options.weekly.isChecked())
+        options.pet_options.five_hour.setChecked(False)
         options.pet_options.scale.setValue(50)
         self.settle()
         self.assertEqual(options.pet_options._portrait.size(), original_size * .5)
@@ -243,9 +311,11 @@ class PetModeTests(QtTestCase):
         options.reject()
         self.settle()
         self.assertEqual(load_preferences(self.settings).pet_scale, 100)
+        self.assertTrue(load_preferences(self.settings).pet_show_five_hour)
 
         window.show_options()
         options = window.options
+        options.pet_options.weekly.setChecked(False)
         options.pet_options.scale.setValue(200)
         self.settle()
         self.assertEqual(options.pet_options._portrait.size(), original_size * 2)
@@ -254,6 +324,9 @@ class PetModeTests(QtTestCase):
         self.settle()
         saved = load_preferences(self.settings)
         self.assertEqual((saved.pet_scale, saved.window_width), (200, 430))
+        self.assertTrue(saved.pet_show_five_hour)
+        self.assertFalse(saved.pet_show_weekly)
+        self.assertFalse(detail.cards["codex"].quota.meters[10080].isVisible())
         self.assertEqual(pet.portrait.size(), original_size * 2)
         self.assertLessEqual(pet.geometry().right(), 1999)
         self.assertLessEqual(detail.geometry().right(), 1999)

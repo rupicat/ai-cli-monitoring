@@ -35,27 +35,30 @@ class Quota:
     def reset_label(self) -> str:
         return self.reset_text("ko")
 
-    def reset_text(self, language: str) -> str:
+    def reset_text(self, language: str, *, compact: bool = False) -> str:
         if self.resets_at is None:
-            return text(language, "usage.no_reset")
+            return "—" if compact else text(language, "usage.no_reset")
         delta = self.resets_at - int(time.time())
         if delta <= 0:
             return text(language, "usage.reset_pending")
         if delta >= 86400:
-            return text(language, "usage.reset_days", days=delta // 86400, hours=delta % 86400 // 3600)
+            key = "usage.reset_days_short" if compact else "usage.reset_days"
+            return text(language, key, days=delta // 86400, hours=delta % 86400 // 3600)
         if delta >= 3600:
-            return text(language, "usage.reset_hours", hours=delta // 3600, minutes=delta % 3600 // 60)
-        return text(language, "usage.reset_minutes", minutes=max(1, (delta + 59) // 60))
+            key = "usage.reset_hours_short" if compact else "usage.reset_hours"
+            return text(language, key, hours=delta // 3600, minutes=delta % 3600 // 60)
+        key = "usage.reset_minutes_short" if compact else "usage.reset_minutes"
+        return text(language, key, minutes=max(1, (delta + 59) // 60))
 
 
 @dataclass(frozen=True)
 class ClaudeQuota(Quota):
     """Claude 창은 초기화 시각이 지나면 새 값이 올 때까지 '초기화됨'으로 보여줍니다."""
 
-    def reset_text(self, language: str) -> str:
+    def reset_text(self, language: str, *, compact: bool = False) -> str:
         if self.resets_at is not None and self.resets_at <= int(time.time()):
-            return text(language, "usage.claude_reset")
-        return super().reset_text(language)
+            return text(language, "usage.claude_reset_short" if compact else "usage.claude_reset")
+        return super().reset_text(language, compact=compact)
 
 
 def _bucket(data: dict[str, Any]) -> dict[str, Any]:

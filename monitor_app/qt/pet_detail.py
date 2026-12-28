@@ -19,12 +19,66 @@ from monitor_app.usage_display import quota_color, short_quota_label
 SERVICE_KEYS = ("claude", "codex", "antigravity")
 ACCENTS = {"claude": "claude", "codex": "accent", "antigravity": "action"}
 TAIL = 9
+CORNER_RADIUS = 10
 WIDTH = 324
 HEIGHT_LIMIT = 530
 
 
+class QuotaMeter(QWidget):
+    """A remaining percentage above a short bar in the pet popup."""
+
+    def __init__(self, colors) -> None:
+        super().__init__()
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(3)
+        labels = QHBoxLayout()
+        self.duration, self.value = QLabel(), QLabel()
+        self.duration.setObjectName("pet_quota_text")
+        self.value.setObjectName("pet_quota_text")
+        labels.addWidget(self.duration)
+        labels.addStretch(1)
+        labels.addWidget(self.value)
+        column.addLayout(labels)
+        self.bar = QuotaBar(colors, height=4)
+        column.addWidget(self.bar)
+
+    def show_quota(self, minutes, quota, language, color) -> None:
+        self.setAccessibleName(short_quota_label(minutes, language))
+        self.duration.setText(quota.reset_text(language, compact=True) if quota is not None else "—")
+        self.value.setText(f"{quota.remaining}%" if quota is not None else "—")
+        style = f"color: {color};"
+        if self.value.styleSheet() != style:
+            self.value.setStyleSheet(style)
+        self.bar.show_share(quota.remaining if quota is not None else 0, color)
+
+
+class QuotaMeters(QWidget):
+    """Lay out the enabled quota periods across one row."""
+
+    def __init__(self, colors) -> None:
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setSpacing(12)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.meters = {minutes: QuotaMeter(colors) for minutes in (300, 10080)}
+        for meter in self.meters.values():
+            layout.addWidget(meter, 1)
+
+    def show_quotas(self, quotas, prefs, colors, accent) -> None:
+        by_duration = {quota.duration_minutes: quota for quota in quotas}
+        for minutes, enabled in ((300, prefs.pet_show_five_hour), (10080, prefs.pet_show_weekly)):
+            meter = self.meters[minutes]
+            meter.setVisible(enabled)
+            if enabled:
+                quota = by_duration.get(minutes)
+                color = (quota_color(quota.remaining, accent, prefs.quota_warning_percent)
+                         if quota is not None else colors["muted"])
+                meter.show_quota(minutes, quota, prefs.language, color)
+
+
 class ServiceCard(QWidget):
-    """A compact clickable summary above the shared usage and session widgets."""
+    """A clickable service summary that expands to show its sessions."""
 
     def __init__(self, name, icon, colors) -> None:
         super().__init__()
@@ -58,19 +112,7 @@ class ServiceCard(QWidget):
         state.addWidget(self.dot)
         state.addWidget(self.status)
         heading.addLayout(state, 0, 2)
-        meter = QHBoxLayout()
-        meter.setSpacing(6)
-        meter.setContentsMargins(0, 0, 0, 0)
-        self.duration = QLabel()
-        self.bar = QuotaBar(colors)
-        self.value = QLabel()
-        self.duration.setObjectName("pet_quota_text")
-        self.value.setObjectName("pet_quota_text")
-        meter.addWidget(self.duration)
-        meter.addWidget(self.bar, 1)
-        meter.addWidget(self.value, 0, Qt.AlignmentFlag.AlignRight)
-        self.quota = QWidget()
-        self.quota.setLayout(meter)
+        self.quota = QuotaMeters(colors)
         heading.addWidget(self.quota, 1, 1, 1, 2)
         for part in self.summary.findChildren(QWidget):
             part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -101,12 +143,13 @@ class PetDetail(QWidget):
         self._style_key = None
         self._layout = QVBoxLayout(self)
         self._layout.setSpacing(0)
-        # SessionList and QuotaCard retain their widget styles inside this surface.
+        # SessionList retains its widget styles inside this surface.
         self.surface = QWidget()
         self.surface.setObjectName("monitor_window")
         self._layout.addWidget(self.surface)
         column = QVBoxLayout(self.surface)
-        column.setContentsMargins(1, 1, 1, 1)
+        # Keep the scroll viewport clear of the curved bottom corners.
+        column.setContentsMargins(1, 1, 1, CORNER_RADIUS)
         column.setSpacing(0)
         header = self.header = QFrame()
         header.setObjectName("pet_detail_header")
@@ -150,6 +193,17 @@ class PetDetail(QWidget):
             card = self.cards[service] = ServiceCard(name, icon, colors)
             card.summary.toggled.connect(partial(self._toggle_card, service))
             content.addWidget(card)
+        self.shared_quota = QWidget()
+        shared = QVBoxLayout(self.shared_quota)
+        shared.setContentsMargins(46, 4, 12, 5)
+        shared.setSpacing(4)
+        self.shared_title = QLabel()
+        self.shared_title.setObjectName("pet_quota_text")
+        self.shared_meters = QuotaMeters(colors)
+        shared.addWidget(self.shared_title)
+        shared.addWidget(self.shared_meters)
+        self.cards["antigravity"].content.addWidget(self.shared_quota)
+        self.shared_quota.hide()
         body.installEventFilter(self)
         self.scroll.setWidget(body)
         column.addWidget(self.scroll)
@@ -161,19 +215,25 @@ class PetDetail(QWidget):
     def work_area(self) -> tuple[int, int, int, int]:
         return self._pet.work_area()
 
-    def attach(self, service: str, usage: QWidget, sessions: QWidget) -> None:
-        for widget in (usage, sessions):
-            self.cards[service].content.addWidget(widget)
+    def attach(self, service: str, sessions: QWidget) -> None:
+        card = self.cards[service]
+        card.sessions = sessions
+        card.content.addWidget(sessions)
 
     def _toggle_card(self, service: str, shown: bool) -> None:
-        self.cards[service].details.setVisible(shown)
-        self._fit_timer.start(0)
+        card = self.cards[service]
+        has_shared_quota = service == "antigravity" and not self.shared_quota.isHidden()
+        show_details = shown and (not card.sessions.isHidden() or has_shared_quota)
+        if show_details == card.details.isHidden():
+            card.details.setVisible(show_details)
+            self._fit_timer.start(0)
 
     def refresh(self, prefs, summaries, usage) -> None:
         colors, language = self._colors(), prefs.language
         if (prefs.theme, prefs.text_scale, language) != self._style_key:
             self._style_key = prefs.theme, prefs.text_scale, language
             self.setWindowTitle(text(language, "app.title"))
+            self.shared_title.setText(text(language, "usage.antigravity_claude_gpt"))
             gpt_icon = "gpt-dark" if prefs.theme in ("black", "navy") else "gpt-light"
             self.cards["codex"].icon.setPixmap(icon_pixmap(gpt_icon, 20, fit_visible=True))
             options_name = text(language, "options.button")
@@ -185,12 +245,13 @@ class PetDetail(QWidget):
             small = min(14, text_pixels(8, prefs.text_scale))
             self.setStyleSheet(stylesheet(colors, prefs.text_scale) + f"""
                 #monitor_window {{ background: transparent; }}
-                #pet_detail_header, #pet_summary {{ border: none; border-bottom: 1px solid {colors['track']}; }}
-                #pet_summary {{ background: transparent; text-align: left; }}
+                #pet_detail_header {{ border: none; }}
+                #pet_summary {{ border: none; border-top: 1px solid {colors['track']};
+                                background: transparent; text-align: left; }}
                 #pet_summary:hover, #pet_summary:focus {{ background: {colors['track']}; }}
                 #pet_detail_header QLabel, #pet_summary QLabel {{ font-family: "Segoe UI", sans-serif; font-size: {normal}px; }}
                 #pet_detail_header #pet_detail_title, #pet_summary #pet_service_title {{ font-weight: bold; }}
-                #pet_summary QLabel#pet_quota_text, #pet_summary QLabel#pet_summary_status {{ font-size: {small}px; }}
+                QLabel#pet_quota_text, #pet_summary QLabel#pet_summary_status {{ font-size: {small}px; }}
                 #pet_quota_text {{ color: {colors['muted']}; }}
                 #pet_detail_header QPushButton {{ font-size: 17px; border: none; background: transparent; }}
                 #pet_detail_header QPushButton:hover {{ background: {colors['track']}; border-radius: 5px; }}
@@ -207,29 +268,38 @@ class PetDetail(QWidget):
                 "codex": (prefs.show_gpt_usage, prefs.show_gpt_sessions),
                 "antigravity": (prefs.show_antigravity_usage, prefs.show_antigravity_sessions),
             }[service]
+            usage_on = usage_on and (prefs.pet_show_five_hour or prefs.pet_show_weekly)
             card.setVisible(usage_on or sessions_on)
             card.quota.setVisible(usage_on)
-            card.content.itemAt(0).widget().setVisible(usage_on)
-            card.content.itemAt(1).widget().setVisible(sessions_on)
+            card.sessions.setVisible(sessions_on)
+            if service == "antigravity":
+                self._refresh_shared_quota(usage, prefs, colors, usage_on)
+            self._toggle_card(service, card.summary.isChecked())
             card.dot.set_state(status_color(state, colors), filled=state != "idle")
             if card.status.text() != caption:
                 card.status.setText(caption)
             if not usage_on:
                 card.summary.setToolTip("")
                 continue
-            quotas, detail = usage.summary_quotas(service, language)
-            main = next((quota for quota in quotas if quota.duration_minutes == 300), quotas[0] if quotas else None)
-            card.duration.setText(short_quota_label(main.duration_minutes, language) if main else "")
-            card.bar.setVisible(main is not None)
-            card.value.setText(f"{main.remaining}%" if main else usage.empty_summary(service, language))
-            card.summary.setToolTip(detail)
-            color = colors["muted"]
-            if main:
-                color = quota_color(main.remaining, colors[ACCENTS[service]], prefs.quota_warning_percent)
-                card.bar.show_share(main.remaining, color)
-            style = f"color: {color};"
-            if card.value.styleSheet() != style:
-                card.value.setStyleSheet(style)
+            group = "gemini" if service == "antigravity" else None
+            quotas, detail = usage.summary_quotas(service, language, antigravity_group=group)
+            card.summary.setToolTip(detail or (usage.empty_summary(service, language) if not quotas else ""))
+            card.quota.show_quotas(quotas, prefs, colors, colors[ACCENTS[service]])
+
+    def _refresh_shared_quota(self, usage, prefs, colors, enabled: bool) -> None:
+        if not enabled:
+            self.shared_quota.hide()
+            return
+        quotas, detail = usage.summary_quotas("antigravity", prefs.language, antigravity_group="claude_gpt")
+        has_enabled_quota = any(
+            (quota.duration_minutes == 300 and prefs.pet_show_five_hour)
+            or (quota.duration_minutes == 10080 and prefs.pet_show_weekly)
+            for quota in quotas
+        )
+        self.shared_quota.setVisible(has_enabled_quota)
+        if has_enabled_quota:
+            self.shared_quota.setToolTip(detail)
+            self.shared_meters.show_quotas(quotas, prefs, colors, colors[ACCENTS["antigravity"]])
 
     def eventFilter(self, watched, event) -> bool:
         if event.type() == QEvent.Type.LayoutRequest and hasattr(self, "_fit_timer") and self.isVisible():
@@ -244,7 +314,8 @@ class PetDetail(QWidget):
         self.scroll.widget().layout().activate()
         layout = self.scroll.widget().layout()
         body_height = layout.totalHeightForWidth(width - 2) if layout.hasHeightForWidth() else layout.sizeHint().height()
-        chrome = self.header.sizeHint().height() + 2
+        margins = self.surface.layout().contentsMargins()
+        chrome = self.header.sizeHint().height() + margins.top() + margins.bottom()
         wanted = min(HEIGHT_LIMIT, max(0, body_height) + chrome + TAIL)
         above = self._pet.y() - GAP - top
         below = bottom - self._pet.geometry().bottom() - GAP
@@ -280,7 +351,7 @@ class PetDetail(QWidget):
         pointer.lineTo(self._tail_x + 8, edge + (-1 if self._tail_below else 1))
         pointer.closeSubpath()
         shape = QPainterPath()
-        shape.addRoundedRect(panel, 10, 10)
+        shape.addRoundedRect(panel, CORNER_RADIUS, CORNER_RADIUS)
         with QPainter(self) as painter:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setBrush(QColor(colors["bg"]))

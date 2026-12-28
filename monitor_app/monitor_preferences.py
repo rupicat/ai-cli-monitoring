@@ -81,6 +81,8 @@ class Preferences:
     pet_mode: bool = False
     pet_pack: str = ""
     pet_motion: bool = True
+    pet_show_five_hour: bool = True
+    pet_show_weekly: bool = True
     pet_scale: int = DEFAULT_PET_SCALE
     pet_x: int | None = None
     pet_y: int | None = None
@@ -164,6 +166,8 @@ def normalize_preferences(data: Any) -> Preferences:
         pet_mode=data.get("pet_mode") is True,
         pet_pack=pack,
         pet_motion=data.get("pet_motion") is not False,
+        pet_show_five_hour=data.get("pet_show_five_hour") is not False,
+        pet_show_weekly=data.get("pet_show_weekly") is not False,
         pet_scale=bounded_int(data.get("pet_scale"), DEFAULT_PET_SCALE, MIN_PET_SCALE, MAX_PET_SCALE),
         pet_x=_pet_coordinate(data.get("pet_x")),
         pet_y=_pet_coordinate(data.get("pet_y")),

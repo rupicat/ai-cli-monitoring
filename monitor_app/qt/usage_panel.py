@@ -344,7 +344,8 @@ class UsagePanel:
             return text(language, key)
         return "—"
 
-    def summary_quotas(self, service: str, language: str) -> tuple[list[Quota], str]:
+    def summary_quotas(self, service: str, language: str, *,
+                       antigravity_group: str | None = None) -> tuple[list[Quota], str]:
         """Pair each window's lowest remaining quota with its own reset time."""
         if service == "antigravity":
             if not self._antigravity_quotas:
@@ -352,7 +353,7 @@ class UsagePanel:
             values = [
                 (Quota("", q.remaining_percent, int(q.reset_at) if q.reset_at is not None else None, q.duration_minutes),
                  text(language, f"usage.antigravity_{q.group}"))
-                for q in self._antigravity_quotas
+                for q in self._antigravity_quotas if antigravity_group is None or q.group == antigravity_group
             ]
         else:
             quotas = (usage_display.claude_quotas(self.claude_usage) if service == "claude"

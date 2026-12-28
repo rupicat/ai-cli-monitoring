@@ -573,6 +573,8 @@ class OptionsWindow(QDialog):
             pet_mode=self.presentation_picker.currentData(),
             pet_pack=selected_pet,
             pet_motion=self.pet_options.motion.isChecked(),
+            pet_show_five_hour=self.pet_options.five_hour.isChecked(),
+            pet_show_weekly=self.pet_options.weekly.isChecked(),
             pet_scale=self.pet_options.scale.value(),
             window_mode=self.window_mode_picker.currentData(),
             compact_mode=self.compact_mode_check.isChecked(),
