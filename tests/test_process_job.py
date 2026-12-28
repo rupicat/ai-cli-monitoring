@@ -78,11 +78,22 @@ class StartupShortcutTests(unittest.TestCase):
             link = startup_shortcut.startup_shortcut()
             self.assertTrue(str(link).startswith(tmp))
             self.assertFalse(startup_shortcut.autostart_enabled())
-            startup_shortcut.set_autostart(True)
-            self.assertTrue(link.is_file())
-            self.assertTrue(startup_shortcut.autostart_enabled())
-            startup_shortcut.set_autostart(False)
-            self.assertFalse(link.exists())
+            shortcut_bytes = b"test shortcut"
+
+            def create_staged_shortcut(command, **_kwargs):
+                self.assertEqual(command[:4], ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand"])
+                staging, = link.parent.glob("monitor-shortcut-*")
+                (staging / link.name).write_bytes(shortcut_bytes)
+
+            with patch.object(startup_shortcut.subprocess, "run", side_effect=create_staged_shortcut) as run:
+                startup_shortcut.set_autostart(True)
+                self.assertTrue(link.is_file())
+                self.assertEqual(link.read_bytes(), shortcut_bytes)
+                self.assertTrue(startup_shortcut.autostart_enabled())
+                startup_shortcut.set_autostart(False)
+                self.assertFalse(link.exists())
+                self.assertFalse(startup_shortcut.autostart_enabled())
+                run.assert_called_once()
 
 
 if __name__ == "__main__":
