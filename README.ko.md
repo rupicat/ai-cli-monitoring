@@ -36,6 +36,16 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 
 **펫 관리**에서 캐릭터 크기, 애니메이션, 표시할 한도를 바꿀 수 있습니다. **펫 내보내기**로 예제 ZIP을 받고 PNG 또는 애니메이션 WebP로 바꾼 다음 **펫 가져오기**로 적용합니다. [펫 스킨 만들기](docs/pets.md)
 
+#### 정글리안 햄스터 스킨
+
+| 타이핑 중 | 승인 대기 |
+| --- | --- |
+| <img src="docs/images/hamster-pet-before.png" alt="세 AI 상태 옆에서 타이핑하는 도트 햄스터" width="373"> | <img src="docs/images/hamster-pet-after.png" alt="상세 창 아래에서 앞발을 들고 승인을 기다리는 햄스터" width="366"> |
+
+1. [햄스터 스킨 ZIP 다운로드](https://raw.githubusercontent.com/rupicat/ai-cli-monitoring/main/assets/pets/djungarian-hamster.zip)에서 ZIP을 받습니다. Windows 배포본의 `_internal/assets/pets/djungarian-hamster.zip`에도 같은 파일이 들어 있습니다.
+2. **옵션 → 표시 설정 → 화면 모드**에서 **펫 모드**를 선택합니다.
+3. **펫 관리 → 펫 가져오기**에서 ZIP을 선택하고 **적용 및 저장**을 누릅니다. **펫 애니메이션**을 켜면 대기할 때 숨을 쉬고, 작업 중에는 타이핑하며, 승인이나 응답을 기다릴 때 앞발을 들고, 완료하면 통통 뜁니다.
+
 ### 옵션 화면
 
 | 표시 설정 | 표시 항목 |
@@ -70,12 +80,12 @@ AI마다 창을 따로 띄우고 서로 붙여 놓을 수 있습니다.
 
 ## Windows에서 시작하기
 
-Windows x64용 0.18.2 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.18.2)
+Windows x64용 0.18.3 설치형 EXE나 포터블 ZIP을 다운로드합니다. 두 배포본에는 Python 실행 환경이 들어 있습니다. [릴리스 노트와 SHA-256 체크섬](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.18.3)
 
 | 배포 파일 | 실행 방법 |
 | --- | --- |
-| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
-| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
+| **[설치형 EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.3/ai-cli-monitor-0.18.3-windows-x64-setup.exe)** | 설치 프로그램을 실행한 뒤 시작 메뉴에서 **AI CLI Monitoring**을 엽니다. |
+| **[포터블 ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.3/ai-cli-monitor-0.18.3-windows-x64.zip)** | 폴더째 압축을 풀고 **AI CLI 모니터.exe**를 실행합니다. 훅 실행 파일과 `_internal` 폴더는 EXE 옆에 둡니다. |
 
 내려받은 파일의 SHA-256 값을 릴리스 노트의 체크섬과 비교할 수 있습니다. 설치형 EXE는 코드 서명되지 않았습니다.
 

@@ -36,6 +36,16 @@ Switch to **Pet mode** in **Options → Display → Display mode**. The bundled 
 
 In **Pet management**, change the character size, toggle animation, and choose which quota periods appear. Use **Export pet** to get a template ZIP and **Import pet** to try your own PNG or animated WebP skin. [Create a desktop pet](docs/pets.md)
 
+#### Djungarian Hamster skin
+
+| Typing | Waiting for approval |
+| --- | --- |
+| <img src="docs/images/hamster-pet-before.png" alt="Pixel-art hamster typing with the three service statuses beside it" width="373"> | <img src="docs/images/hamster-pet-after.png" alt="Hamster raising one paw below the open detail popup" width="366"> |
+
+1. [Download the hamster skin ZIP](https://raw.githubusercontent.com/rupicat/ai-cli-monitoring/main/assets/pets/djungarian-hamster.zip). The same ZIP is bundled at `_internal/assets/pets/djungarian-hamster.zip` in the Windows packages.
+2. In **Options → Display**, set **Display mode** to **Pet mode**.
+3. In **Pet management**, select **Import pet**, choose the ZIP, and select **Apply and save**. With **Animate pet** on, the hamster breathes while idle, types while working, raises a paw when it needs you, and hops on completion.
+
 ### Options
 
 | Display | Visible sections |
@@ -70,12 +80,12 @@ Start work in your usual terminal or app and keep an eye on multiple projects in
 
 ## Getting started on Windows
 
-Download the 0.18.2 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.18.2)
+Download the 0.18.3 Windows x64 installer or portable ZIP. Both packages include the Python runtime. [Release notes and SHA-256 checksums](https://github.com/rupicat/ai-cli-monitoring/releases/tag/v0.18.3)
 
 | Download | How to run |
 | --- | --- |
-| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
-| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.2/ai-cli-monitor-0.18.2-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
+| **[Installer EXE](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.3/ai-cli-monitor-0.18.3-windows-x64-setup.exe)** | Run the installer, then open **AI CLI Monitoring** from the Start menu. |
+| **[Portable ZIP](https://github.com/rupicat/ai-cli-monitoring/releases/download/v0.18.3/ai-cli-monitor-0.18.3-windows-x64.zip)** | Extract the whole folder and run **AI CLI 모니터.exe**. Keep the hook executable and the `_internal` folder next to it. |
 
 Compare your download's SHA-256 hash with the value in the release notes. The installer EXE is unsigned.
 
