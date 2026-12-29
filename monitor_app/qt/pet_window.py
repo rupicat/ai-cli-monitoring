@@ -4,8 +4,8 @@ from __future__ import annotations
 import sys
 from collections import Counter
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QMovie, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QBitmap, QColor, QIcon, QImage, QMovie, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from monitor_app.monitor_i18n import text
@@ -101,6 +101,36 @@ class PetPortrait(QPushButton):
         self._movie: QMovie | None = None
         self._default = QPixmap(str(DEFAULT_ART))
         self._picture = QPixmap()
+        self._anchor_size = QSize()
+        self._anchor_bounds = QRect()
+        self.set_anchor_art(b"")
+
+    def set_anchor_art(self, data: bytes) -> None:
+        # Measure the idle frame once per skin, independently of the playing pose.
+        image = QImage.fromData(data) if data else self._default.toImage()
+        if image.isNull():
+            image = self._default.toImage()
+        self._anchor_size = image.size()
+        self._anchor_bounds = image.rect()
+        if image.hasAlphaChannel():
+            mask = QBitmap.fromImage(image.createAlphaMask(Qt.ImageConversionFlag.ThresholdDither))
+            visible = QRegion(mask).boundingRect()
+            if not visible.isEmpty():
+                self._anchor_bounds = visible
+
+    def anchor_rect(self) -> QRect:
+        if self._anchor_size.isEmpty():
+            return self.rect()
+        inner = self._anchor_size.scaled(self.iconSize() - QSize(4, 4), Qt.AspectRatioMode.KeepAspectRatio)
+        x_scale = inner.width() / self._anchor_size.width()
+        y_scale = inner.height() / self._anchor_size.height()
+        visible = self._anchor_bounds
+        return QRect(
+            (self.width() - inner.width()) // 2 + round(visible.x() * x_scale),
+            (self.height() - inner.height()) // 2 + round(visible.y() * y_scale),
+            max(1, round(visible.width() * x_scale)),
+            max(1, round(visible.height() * y_scale)),
+        )
 
     def set_scale(self, percent: int) -> None:
         size = IMAGE_SIZE * (percent / 100)
@@ -220,6 +250,7 @@ class PetWindow(QWidget):
         if prefs.pet_pack != self._key:
             self._key = prefs.pet_pack
             self._pack = load_pack(prefs.pet_pack) or default_pack()
+            self.portrait.set_anchor_art(self._pack.images["idle"] if self._pack else b"")
             self._rendered = None
         key = (summaries, prefs.language, prefs.theme, prefs.text_scale, prefs.opacity, prefs.pet_motion,
                prefs.pet_scale)
@@ -281,6 +312,10 @@ class PetWindow(QWidget):
         self.adjustSize()
         if visible and self.isVisible():
             self.place(self.x(), self.y())
+
+    def portrait_anchor(self) -> QRect:
+        bounds = self.portrait.anchor_rect()
+        return QRect(self.portrait.mapToGlobal(bounds.topLeft()), bounds.size())
 
     def work_area(self) -> tuple[int, int, int, int]:
         center = self.geometry().center()

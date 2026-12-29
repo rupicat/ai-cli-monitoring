@@ -309,7 +309,8 @@ class PetDetail(QWidget):
     def reposition(self) -> None:
         left, top, right, bottom = self._pet.work_area()
         width = min(WIDTH, right - left)
-        aim = self._pet.x() + self._pet.portrait.width() // 2
+        anchor = self._pet.portrait_anchor()
+        aim = anchor.center().x()
         x = max(left, min(aim - round(width * .15), right - width))
         self.scroll.widget().layout().activate()
         layout = self.scroll.widget().layout()
@@ -317,11 +318,12 @@ class PetDetail(QWidget):
         margins = self.surface.layout().contentsMargins()
         chrome = self.header.sizeHint().height() + margins.top() + margins.bottom()
         wanted = min(HEIGHT_LIMIT, max(0, body_height) + chrome + TAIL)
-        above = self._pet.y() - GAP - top
-        below = bottom - self._pet.geometry().bottom() - GAP
+        above_edge = anchor.top() - GAP
+        below_edge = anchor.bottom() + 1 + GAP
+        above, below = above_edge - top, bottom - below_edge
         tail_below = above >= wanted or above >= below
         height = min(wanted, max(TAIL + chrome + 1, above if tail_below else below), bottom - top)
-        y = self._pet.y() - GAP - height if tail_below else self._pet.geometry().bottom() + GAP
+        y = above_edge - height if tail_below else below_edge
         y = max(top, min(y, bottom - height))
         tail_x = max(18, min(aim - x, width - 18))
         if (tail_below, tail_x) != (self._tail_below, self._tail_x):

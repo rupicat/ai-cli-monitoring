@@ -405,12 +405,12 @@ class MainWindow(QObject):
             sessions, prefs = self.sessions, self._look()
             summaries = tuple(service_summary(status.items, prefs.language)
                               for status in (sessions.cl_status, sessions.gpt_status, sessions.ag_status))
-            old_geometry = self._pet.geometry()
-            self._pet.refresh(summaries, prefs, self._colors())
             panel = self._pet_detail
+            old_anchor = self._pet.portrait_anchor() if panel.isVisible() else None
+            self._pet.refresh(summaries, prefs, self._colors())
             if include_detail or panel.isVisible():
                 panel.refresh(prefs, summaries, self.usage)
-                if panel.isVisible() and self._pet.geometry() != old_geometry:
+                if old_anchor is not None and self._pet.portrait_anchor() != old_anchor:
                     panel.reposition()
 
     def _pet_placed(self, changes: dict) -> None:

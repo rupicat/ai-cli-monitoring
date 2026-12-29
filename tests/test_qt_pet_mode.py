@@ -290,6 +290,46 @@ class PetModeTests(QtTestCase):
         self.settle()
         self.assertTrue(detail.isVisible())
 
+    def test_detail_anchors_to_idle_art_when_the_skin_or_pose_changes(self):
+        def art(first_row, last_row):
+            image = QImage(100, 100, QImage.Format.Format_ARGB32)
+            image.fill(Qt.GlobalColor.transparent)
+            for y in range(first_row, last_row):
+                for x in range(20, 80):
+                    image.setPixelColor(x, y, QColor("white"))
+            buffer = QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            self.assertTrue(image.save(buffer, "PNG"))
+            return bytes(buffer.data())
+
+        pack = pet_pack.PetPack("Padded pet", {"idle": art(25, 80), "working": art(5, 100)})
+        self.replace(pet_window, "load_pack", lambda key: pack if key else None)
+        window = self.monitor(Preferences(pet_mode=True, pet_x=120, pet_y=420))
+        pet, detail = window._pet, window._pet_detail
+        window._toggle_pet_detail()
+        self.settle()
+        office_top = pet.portrait_anchor().top()
+        self.assertEqual(office_top - detail.geometry().bottom() - 1, pet_window.GAP)
+
+        window.apply_preferences(replace(window.prefs, pet_pack="a" * 32))
+        self.settle()
+        anchor = pet.portrait_anchor()
+        self.assertGreater(anchor.top(), office_top + 20)
+        self.assertEqual(anchor.top() - detail.geometry().bottom() - 1, pet_window.GAP)
+        initial = detail.geometry()
+
+        self.sessions.cl_status = ClaudeStatus(items=(SessionRow("working", session_id="1"),))
+        window._refresh_pet()
+        self.settle()
+        self.assertEqual(pet.portrait._art, pack.images["working"])
+        self.assertEqual(pet.portrait_anchor(), anchor)
+        self.assertEqual(detail.geometry(), initial)
+
+        pet.place(pet.x(), 0)
+        detail.reposition()
+        self.assertFalse(detail._tail_below)
+        self.assertEqual(detail.y() - pet.portrait_anchor().bottom() - 1, pet_window.GAP)
+
     def test_drag_and_restart_use_separate_coordinates_and_detail_stays_on_display(self):
         window = self.monitor(Preferences(pet_mode=True, compact_mode=True, window_x=20, window_y=40,
                                           pet_x=1400, pet_y=450))
